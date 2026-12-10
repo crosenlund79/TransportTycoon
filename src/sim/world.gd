@@ -10,6 +10,7 @@ signal vehicle_removed(v)
 signal station_changed(st)
 signal cargo_delivered(st, cargo: int, amount: int, income: float)
 signal vehicle_sound(v, kind: String)
+signal vehicle_income(v, amount: float)
 signal month_passed()
 signal year_passed(year: int)
 signal town_grew(town, tile: int)
@@ -43,6 +44,7 @@ var cargo: CargoSystem
 var rng := RandomNumberGenerator.new()
 var sim_usec := 0     # last step cost, for the performance overlay
 var vehicle_order: Array = []
+var name_counters := {}
 
 func _init() -> void:
 	map = MapData.new()
@@ -222,13 +224,136 @@ func vehicles_in_depot(depot_id: int) -> Array:
 	return vehicle_order.filter(func(v): return v.in_depot and v.depot_id == depot_id)
 
 func tile_has_vehicle(x: int, y: int) -> bool:
-	return false
+	var i := map.idx(x, y)
+	return rail.tile_occupied(x, y) or roads.tile_has_vehicle(i)
 
-func bridge_has_vehicle(_b: Dictionary) -> bool:
-	return false
+func bridge_has_vehicle(b: Dictionary) -> bool:
+	if b.type == "rail":
+		var k := map.idx(b.x, b.y) * 8 + (Track.BRIDGE_X if b.axis == 1 else Track.BRIDGE_Y)
+		return rail.piece_occ.has(k)
+	return roads.bridge_has_vehicle(b.id)
 
-func depot_removed(_id: int) -> void:
-	pass
+func depot_removed(id: int) -> void:
+	_drop_orders("depot", id)
 
 func station_removed(st: Station) -> void:
 	stations.erase(st.id)
+	_drop_orders("station", st.id)
+	note("%s has been removed. Vehicle orders to it were deleted." % st.name, Note.INFO)
+
+func _drop_orders(kind: String, id: int) -> void:
+	for v in vehicle_order:
+		var changed := false
+		var i := 0
+		while i < v.orders.size():
+			var o: Dictionary = v.orders[i]
+			if o.kind == kind and o.id == id:
+				v.orders.remove_at(i)
+				if v.cur > i:
+					v.cur -= 1
+				changed = true
+			else:
+				i += 1
+		if changed:
+			v.cur = clampi(v.cur, 0, maxi(0, v.orders.size() - 1))
+			v.route_rev = -1
+
+# --- Fleet -------------------------------------------------------------------------
+func _next_number(kind: String) -> int:
+	var used := {}
+	for v in vehicle_order:
+		if v.type_name() == kind:
+			used[v.number] = true
+	var n := 1
+	while used.has(n):
+		n += 1
+	return n
+
+func consist_price(models: Array) -> float:
+	var p := 0.0
+	for m in models:
+		p += C.VEHICLES[m].price
+	return p
+
+## Buy a train in a rail depot. Returns {ok, err, vehicle}.
+func buy_train(depot: int, models: Array, free: bool = false) -> Dictionary:
+	var d: Dictionary = depots.get(depot, {})
+	if d.is_empty() or d.kind != "rail":
+		return Builder.fail("Trains are bought in a rail depot")
+	if models.is_empty() or C.VEHICLES[models[0]].kind != C.VKind.LOCO:
+		return Builder.fail("A train needs a locomotive at the front")
+	if models.size() > 13:
+		return Builder.fail("Trains are limited to 12 wagons")
+	var cost := consist_price(models)
+	if not free and not company.can_afford(cost):
+		return Builder.fail("Not enough money: %s needed" % C.money(cost))
+	var t := Train.new(self)
+	t.set_consist(models)
+	t.depot_id = depot
+	t.price = cost
+	t.number = _next_number("Train")
+	t.name = "Train %d" % t.number
+	add_vehicle(t)
+	if not free:
+		company.spend(C.Fin.NEW_VEHICLES, cost)
+	return {"ok": true, "err": "", "vehicle": t, "cost": cost}
+
+func buy_road_vehicle(depot: int, model: String, cargo: int = -1, free: bool = false) -> Dictionary:
+	var d: Dictionary = depots.get(depot, {})
+	if d.is_empty() or d.kind != "road":
+		return Builder.fail("Road vehicles are bought in a road depot")
+	var def: Dictionary = C.VEHICLES[model]
+	var cost: float = def.price
+	if not free and not company.can_afford(cost):
+		return Builder.fail("Not enough money: %s needed" % C.money(cost))
+	var v := RoadVehicle.new(self)
+	v.setup(model, def.cargo if cargo < 0 else cargo)
+	v.depot_id = depot
+	v.price = cost
+	v.number = _next_number(v.type_name())
+	v.name = "%s %d" % [v.type_name(), v.number]
+	add_vehicle(v)
+	if not free:
+		company.spend(C.Fin.NEW_VEHICLES, cost)
+	return {"ok": true, "err": "", "vehicle": v, "cost": cost}
+
+func sell_vehicle(v) -> Dictionary:
+	if not (v.in_depot and v.stopped):
+		return Builder.fail("Stop the vehicle in a depot before selling it")
+	var val: float = v.value()
+	company.money += val
+	company.year_fin[C.Fin.NEW_VEHICLES] += val
+	remove_vehicle(v)
+	return {"ok": true, "err": "", "value": val}
+
+## Train consist changes are only possible in the depot.
+func set_train_consist(t: Train, models: Array) -> Dictionary:
+	if not t.in_depot:
+		return Builder.fail("The train must be inside a depot")
+	if models.is_empty() or C.VEHICLES[models[0]].kind != C.VKind.LOCO:
+		return Builder.fail("A train needs a locomotive at the front")
+	if t.total_load() > 0:
+		return Builder.fail("Unload the train first")
+	var old: Array = t.units.map(func(u): return u.m)
+	var add: Array = models.duplicate()
+	var refund := 0.0
+	for m in old:
+		var k := add.find(m)
+		if k >= 0:
+			add.remove_at(k)
+		else:
+			refund += C.VEHICLES[m].price * 0.75 * maxf(0.15, 1.0 - t.age_days / (365.0 * 25.0))
+	var cost := consist_price(add)
+	if not company.can_afford(cost - refund):
+		return Builder.fail("Not enough money: %s needed" % C.money(cost - refund))
+	company.spend(C.Fin.NEW_VEHICLES, cost)
+	company.money += refund
+	company.year_fin[C.Fin.NEW_VEHICLES] += refund
+	t.price = t.price + cost - refund
+	t.set_consist(models)
+	return {"ok": true, "err": "", "cost": cost - refund}
+
+func vehicle_profit_rank() -> Array:
+	var arr := vehicle_order.duplicate()
+	arr.sort_custom(func(a, b): return a.profit_last + a.profit_year > b.profit_last + b.profit_year)
+	return arr

@@ -562,6 +562,21 @@ func _road_has_bridge(steps: Array) -> bool:
 			return true
 	return false
 
+## Open the road toward any adjacent road depot whose door faces this tile.
+func _link_road_depots(x: int, y: int) -> void:
+	var i := map.idx(x, y)
+	if map.occ_kind(i) != C.Occ.NONE:
+		return
+	for e in 4:
+		var nx := x + C.DX[e]
+		var ny := y + C.DY[e]
+		if not map.inb(nx, ny):
+			continue
+		var ni := map.idx(nx, ny)
+		if map.occ_kind(ni) == C.Occ.DEPOT and map.road[ni] != 0 and (map.stile[ni] >> 4) == C.opposite(e):
+			if map.edge_level(x, y, e) == map.edge_level(nx, ny, C.opposite(e)):
+				map.road[i] |= 1 << e
+
 func _apply_road_steps(steps: Array, owner: int) -> void:
 	var r := Rect2i(-1, -1, 0, 0)
 	for s in steps:
@@ -585,6 +600,7 @@ func _apply_road_steps(steps: Array, owner: int) -> void:
 		if map.ground[i] == C.Ground.FIELD or map.ground[i] == C.Ground.MEADOW:
 			map.ground[i] = C.Ground.GRASS
 		r = Rect2i(x, y, 1, 1) if r.position.x < 0 else r.expand(Vector2i(x, y))
+		_link_road_depots(x, y)
 	world.road_rev += 1
 	world.roads.topology_changed()
 	world.tile_changed(r.position.x - 1, r.position.y - 1, r.end.x, r.end.y)
@@ -949,6 +965,13 @@ func build_depot(t: Vector2i, kind: String, entry: int, free: bool = false) -> D
 	if kind == "road":
 		map.road[i] = 1 << entry
 		map.road_owner[i] = 1
+		# Connect to the road in front of the door.
+		var nx := t.x + C.DX[entry]
+		var ny := t.y + C.DY[entry]
+		if map.inb(nx, ny):
+			var ni := map.idx(nx, ny)
+			if map.road[ni] != 0 and map.occ_kind(ni) == C.Occ.NONE and map.edge_level(nx, ny, C.opposite(entry)) == map.edge_level(t.x, t.y, entry):
+				map.road[ni] |= 1 << C.opposite(entry)
 		world.road_rev += 1
 		world.roads.topology_changed()
 	else:
