@@ -38,6 +38,9 @@ var marker: MeshInstance3D
 var _t := 0.0
 var cull := true
 var cull_dist := 140.0
+## Vehicles further than this from the camera (tiles) use the reduced meshes.
+const LOD_DIST := 12.0
+var _cam_pos := Vector3.ZERO
 var drawn := 0
 
 func setup(w: World, camera_rig: CameraRig) -> void:
@@ -56,23 +59,23 @@ func setup(w: World, camera_rig: CameraRig) -> void:
 	_puff_size.resize(MAX_PUFFS)
 	_puff_col.resize(MAX_PUFFS)
 	_puff_life.fill(0.0)
-	_make_kind("loco_steam", VehicleMesher.steam(), mat)
-	_make_kind("loco_diesel", VehicleMesher.diesel(), mat)
-	_make_kind("steam_wheel", VehicleMesher.steam_wheel(), mat)
+	_make_lod("loco_steam", VehicleMesher.steam)
+	_make_lod("loco_diesel", VehicleMesher.diesel)
+	_make_lod("steam_wheel", VehicleMesher.steam_wheel)
 	_make_kind("steam_rod", VehicleMesher.steam_rod(), mat)
 	_make_kind("steam_main_rod", VehicleMesher.steam_main_rod(), mat, false)
 	for m in C.WAGONS:
-		_make_kind(m, VehicleMesher.wagon(m), mat)
+		_make_lod(m, VehicleMesher.wagon.bind(m))
 		var cg: int = C.VEHICLES[m].cargo
 		if VehicleMesher.LOAD_BASE.has(m):
 			_make_kind("load_" + m, VehicleMesher.load_mesh(cg, C.VEHICLES[m].length), mat)
-	_make_kind("bus", VehicleMesher.bus(), mat)
+	_make_lod("bus", VehicleMesher.bus)
 	for m in ["truck_light", "truck_heavy"]:
 		for c in C.VEHICLES[m].cargos:
-			_make_kind("%s:%d" % [m, c], VehicleMesher.truck(m, c), mat)
+			_make_lod("%s:%d" % [m, c], VehicleMesher.truck.bind(m, c))
 			if c != C.Cargo.GOODS:
 				_make_kind("tload_%s:%d" % [m, c], VehicleMesher.load_mesh(c, C.VEHICLES[m].length - 0.16), mat)
-	_make_kind("wheel", VehicleMesher.wheel(), mat)
+	_make_lod("wheel", VehicleMesher.wheel)
 	_make_kind("beam", VehicleMesher.beam(), beam_mat, false)
 	_make_kind("puff", VehicleMesher.puff(), puff_mat, false)
 	_make_kind("lamp", VehicleMesher.lamp(), mat, false)
@@ -85,6 +88,14 @@ func setup(w: World, camera_rig: CameraRig) -> void:
 	add_child(marker)
 	w.tiles_changed.connect(func(_r): _refresh_static())
 	_refresh_static()
+
+## A model and its reduced copy (key + "~": half the sides on round parts, no
+## small fittings), drawn for vehicles further than LOD_DIST from the camera.
+func _make_lod(key: String, build: Callable) -> void:
+	_make_kind(key, build.call(), mat)
+	MB.lod = true
+	_make_kind(key + "~", build.call(), mat)
+	MB.lod = false
 
 func _make_kind(key: String, mesh: Mesh, material: Material, shadows := true) -> void:
 	var mm := MultiMesh.new()
@@ -144,6 +155,8 @@ func _process(dt: float) -> void:
 	var radius := minf(rig.dist * 1.9 + 10.0, cull_dist) if rig else 1e9
 	var r2 := radius * radius
 	var show_beams := night > 0.15
+	var cam := get_viewport().get_camera_3d()
+	_cam_pos = cam.global_position if cam else Vector3(1e6, 1e6, 1e6)
 	for v in world.vehicle_order:
 		if v.in_depot:
 			continue
@@ -176,6 +189,8 @@ func _tint(v) -> Color:
 
 func _draw_train(t: Train, tint: Color, beams: bool, dt: float) -> void:
 	t.unit_transforms(_units)
+	var lo := t.point_at(t.head).distance_squared_to(_cam_pos) > LOD_DIST * LOD_DIST
+	var sfx := "~" if lo else ""
 	for e in _units:
 		if not e[1]:
 			continue
@@ -183,7 +198,7 @@ func _draw_train(t: Train, tint: Color, beams: bool, dt: float) -> void:
 		var u: Dictionary = t.units[e[2]]
 		var m: String = u.m
 		var ut: Color = LIVERY.get(m, tint) if C.VEHICLES[m].kind == C.VKind.WAGON else tint
-		_put(m, xf, Color(ut.r, ut.g, ut.b, 1.0))
+		_put(m + sfx, xf, Color(ut.r, ut.g, ut.b, 1.0))
 		if u.cap > 0 and kinds.has("load_" + m):
 			var fill := float(t.cargo_amount(u)) / float(u.cap)
 			if fill > 0.02:
@@ -197,18 +212,20 @@ func _draw_train(t: Train, tint: Color, beams: bool, dt: float) -> void:
 		if C.VEHICLES[m].kind == C.VKind.LOCO:
 			_loco_smoke(t, m, xf, u.flip, dt)
 			if m == "loco_steam":
-				_steam_gear(t, xf, u.flip, tint)
+				_steam_gear(t, xf, u.flip, tint, lo)
 
 ## Spoked driving wheels turning with the distance run, coupling rods riding
 ## on the crank pins (quartered: the two sides are 90 degrees apart) and
 ## connecting rods back to the crossheads.
-func _steam_gear(t: Train, xf: Transform3D, flip: bool, tint: Color) -> void:
+func _steam_gear(t: Train, xf: Transform3D, flip: bool, tint: Color, lo: bool) -> void:
 	var r := VehicleMesher.STEAM_DRIVER_R
 	var a: float = (t.head / r) * (1.0 if flip else -1.0)
 	var wb := Basis(Vector3.RIGHT, a)
 	var custom := Color(tint.r, tint.g, tint.b, 1.0)
 	for z in VehicleMesher.STEAM_DRIVERS:
-		_put("steam_wheel", xf * Transform3D(wb, Vector3(0, r, z)), custom)
+		_put("steam_wheel~" if lo else "steam_wheel", xf * Transform3D(wb, Vector3(0, r, z)), custom)
+	if lo:
+		return
 	var zs: Array = VehicleMesher.STEAM_DRIVERS
 	var mid: float = (zs[0] + zs[2]) * 0.5
 	var rc := VehicleMesher.STEAM_CRANK
@@ -247,7 +264,8 @@ func _draw_road(v: RoadVehicle, tint: Color, beams: bool, dt: float) -> void:
 	var xf := v.transform()
 	var m := v.model()
 	var key := m if m == "bus" else "%s:%d" % [m, v.units[0].c]
-	_put(key, xf, tint)
+	var sfx := "~" if xf.origin.distance_squared_to(_cam_pos) > LOD_DIST * LOD_DIST else ""
+	_put(key + sfx, xf, tint)
 	var u: Dictionary = v.units[0]
 	if m != "bus":
 		var lk := "tload_%s:%d" % [m, u.c]
@@ -260,7 +278,7 @@ func _draw_road(v: RoadVehicle, tint: Color, beams: bool, dt: float) -> void:
 	var ang := v.odo / VehicleMesher.WHEEL_R
 	var wb := Basis(Vector3.RIGHT, -ang)
 	for wpos in VehicleMesher.WHEELS[m]:
-		_put("wheel", xf * Transform3D(wb, Vector3(wpos[0], VehicleMesher.WHEEL_R, wpos[1])), Color(1, 1, 1, 1))
+		_put("wheel" + sfx, xf * Transform3D(wb, Vector3(wpos[0], VehicleMesher.WHEEL_R, wpos[1])), Color(1, 1, 1, 1))
 	if beams:
 		var L: float = v.length
 		_put("beam", xf * Transform3D(Basis(), Vector3(0, -0.0, -L * 0.5)), Color(1, 1, 1, 1))

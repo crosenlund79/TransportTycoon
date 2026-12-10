@@ -93,8 +93,17 @@ func pyramid(xf: Transform3D, w: float, d: float, y0: float, h: float, col: Colo
 		var b: Vector3 = p[(i + 1) % 4]
 		tri(a, top, b, col.darkened(0.08 * (i % 2)), 0.0, (a + b) * 0.5 - ctr + Vector3(0, 0.01, 0))
 
+## While set, round solids are built with half the sides (vehicle LOD meshes).
+static var lod := false
+
+static func sd(sides: int) -> int:
+	return maxi(mini(sides, 4), sides / 2) if lod else sides
+
 ## Vertical cylinder / frustum. r1 < 0 means same as r0.
 func cyl(xf: Transform3D, r0: float, h: float, sides: int, col: Color, flag: float = 0.0, r1: float = -1.0, cap: bool = true) -> void:
+	_cyl(xf, r0, h, sd(sides), col, flag, r1, cap)
+
+func _cyl(xf: Transform3D, r0: float, h: float, sides: int, col: Color, flag: float, r1: float, cap: bool) -> void:
 	if r1 < 0.0:
 		r1 = r0
 	var ctr := xf * Vector3(0, h * 0.5, 0)
@@ -114,6 +123,7 @@ func cyl(xf: Transform3D, r0: float, h: float, sides: int, col: Color, flag: flo
 
 ## Profile-of-revolution solid: rings = [[radius, y], ...] bottom to top.
 func lathe(xf: Transform3D, rings: Array, sides: int, col: Color, flag: float = 0.0) -> void:
+	sides = sd(sides)
 	for r in range(rings.size() - 1):
 		var ra: float = rings[r][0]
 		var ya: float = rings[r][1]
@@ -134,8 +144,9 @@ func lathe(xf: Transform3D, rings: Array, sides: int, col: Color, flag: float = 
 
 ## Horizontal cylinder along local x (wheels, boilers, tanks).
 func hcyl(xf: Transform3D, r: float, length: float, sides: int, col: Color, flag: float = 0.0) -> void:
+	sides = sd(sides)
 	var rot := xf * Transform3D(Basis(Vector3(0, 0, 1), -PI / 2), Vector3(-length * 0.5, 0, 0))
-	cyl(rot, r, length, sides, col, flag)
+	_cyl(rot, r, length, sides, col, flag, -1.0, true)
 	# cap at the start
 	var ctr := rot * Vector3(0, 0, 0)
 	for i in sides:

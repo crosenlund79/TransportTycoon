@@ -80,6 +80,8 @@ static func _bogie(mb: MB, z: float, axles := 2, r := 0.033) -> void:
 	for s in [-1.0, 1.0]:
 		mb.box(X(s * 0.118, 0.03, z), Vector3(0.016, 0.045, fl), DARK)
 		mb.box(X(s * 0.118, 0.012, z), Vector3(0.018, 0.012, fl * 0.7), BLACK)
+		if MB.lod:
+			continue
 		for k in axles:
 			mb.box(X(s * 0.126, r - 0.012, z + first + span * k), Vector3(0.012, 0.026, 0.026), BLACK)
 		mb.box(X(s * 0.122, 0.045, z), Vector3(0.012, 0.03, 0.03), METAL)
@@ -89,6 +91,8 @@ static func _bogie(mb: MB, z: float, axles := 2, r := 0.033) -> void:
 static func _buffers(mb: MB, z: float, dir: float, beam_col := BLACK) -> void:
 	mb.box(X(0, 0.055, z), Vector3(0.25, 0.045, 0.018), beam_col)
 	for s in [-1.0, 1.0]:
+		if MB.lod:
+			break
 		_zcyl(mb, s * 0.085, 0.078, z + dir * 0.02, 0.011, 0.026, 6, BLACK)
 		_zdisc(mb, s * 0.085, 0.078, z + dir * 0.035, 0.019, 0.006, 8, STEEL, F_STEEL)
 	mb.box(X(0, 0.07, z + dir * 0.02), Vector3(0.02, 0.016, 0.03), DARK)
@@ -179,6 +183,12 @@ static func steam_wheel() -> ArrayMesh:
 	var r := STEAM_DRIVER_R
 	var ri := r - 0.01
 	var body := Color(0.15, 0.32, 0.22)
+	if MB.lod:
+		# far away: plain disc wheels with a tyre
+		for s in [-1.0, 1.0]:
+			mb.hcyl(X(s * 0.106, 0, 0), r, 0.016, 10, body, F_LIV)
+			mb.hcyl(X(s * 0.097, 0, 0), r + 0.005, 0.004, 10, BLACK)
+		return mb.commit()
 	var n := 18
 	for s in [-1.0, 1.0]:
 		var x0: float = s * 0.098
