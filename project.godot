@@ -19,3 +19,14 @@ window/size/viewport_height=1080
 [rendering]
 
 renderer/rendering_method="forward_plus"
+
+[shader_globals]
+
+night={
+"type": "float",
+"value": 0.0
+}
+wind_time={
+"type": "float",
+"value": 0.0
+}
