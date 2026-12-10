@@ -278,6 +278,19 @@ func _draw_road(v: RoadVehicle, tint: Color, beams: bool, dt: float) -> void:
 # Puffs
 # =============================================================================
 
+## A burst of builders' dust where a town has just put up a new building.
+func construction_dust(tile: int) -> void:
+	var map := world.map
+	var x := tile % map.w
+	var y := tile / map.w
+	var base := Vector3(x + 0.5, map.surface_y(x, y, 0.5, 0.5), y + 0.5)
+	for k in 14:
+		var a := randf() * TAU
+		var r := randf_range(0.1, 0.45)
+		var p := base + Vector3(cos(a) * r, randf_range(0.02, 0.25), sin(a) * r)
+		var g := randf_range(0.72, 0.86)
+		_spawn_puff(p, Vector3(cos(a) * 0.12, randf_range(0.08, 0.22), sin(a) * 0.12), randf_range(1.8, 3.2), randf_range(0.12, 0.2), Color(g, g * 0.94, g * 0.84, 0.5))
+
 func _spawn_puff(p: Vector3, vel: Vector3, life: float, size: float, col: Color) -> void:
 	var i := _puff_next
 	_puff_next = (_puff_next + 1) % MAX_PUFFS

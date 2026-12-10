@@ -121,7 +121,7 @@ func apply() -> void:
 	var ang := (time_of_day - 0.25) * TAU          # 0 at sunrise
 	var elev := sin(ang)                            # -1..1
 	var azim := deg_to_rad(35.0) + time_of_day * TAU * 0.5
-	night_amount = 1.0 - smoothstep(-0.20, 0.06, elev)
+	night_amount = 1.0 - smoothstep(-0.20, 0.10, elev)
 	var dusk := clampf(1.0 - absf(elev) / 0.32, 0.0, 1.0) * smoothstep(-0.22, 0.02, elev)
 	# Sun above the horizon, moon (opposite side) when below.
 	var use_sun := elev > -0.06
@@ -131,10 +131,10 @@ func apply() -> void:
 	sun.rotation = Vector3(-light_elev, light_azim, 0)
 	if use_sun:
 		sun.light_color = _ramp(elev, [[-0.06, Color(1.0, 0.42, 0.22)], [0.08, Color(1.0, 0.62, 0.36)], [0.25, Color(1.0, 0.86, 0.68)], [0.5, Color(1.0, 0.97, 0.92)]])
-		sun.light_energy = _rampf(elev, [[-0.06, 0.0], [0.04, 0.9], [0.2, 1.9], [0.5, 2.4]])
+		sun.light_energy = _rampf(elev, [[-0.06, 0.3], [0.0, 0.75], [0.06, 1.15], [0.2, 1.9], [0.5, 2.4]])
 	else:
 		sun.light_color = Color(0.55, 0.66, 1.0)
-		sun.light_energy = lerpf(0.0, 0.55, smoothstep(-0.06, -0.25, elev))
+		sun.light_energy = lerpf(0.3, 0.55, smoothstep(-0.06, -0.25, elev))
 	var top := _ramp(elev, [[-0.35, Color(0.015, 0.03, 0.08)], [-0.12, Color(0.05, 0.08, 0.2)], [0.0, Color(0.16, 0.24, 0.48)], [0.15, Color(0.24, 0.44, 0.80)], [0.5, Color(0.22, 0.46, 0.86)]])
 	var hor := _ramp(elev, [[-0.35, Color(0.05, 0.07, 0.14)], [-0.12, Color(0.20, 0.20, 0.36)], [-0.02, Color(0.85, 0.45, 0.32)], [0.06, Color(1.0, 0.68, 0.44)], [0.2, Color(0.80, 0.84, 0.88)], [0.5, Color(0.74, 0.84, 0.94)]])
 	sky_mat.set_shader_parameter("top_color", top)
@@ -146,9 +146,9 @@ func apply() -> void:
 	sky_mat.set_shader_parameter("cloud_cover", 0.42)
 	sky_mat.set_shader_parameter("dusk", dusk)
 	env.ambient_light_color = _ramp(elev, [[-0.35, Color(0.24, 0.32, 0.62)], [-0.1, Color(0.30, 0.32, 0.55)], [0.02, Color(0.62, 0.50, 0.52)], [0.2, Color(0.68, 0.74, 0.86)], [0.5, Color(0.72, 0.80, 0.92)]])
-	env.ambient_light_energy = _rampf(elev, [[-0.35, 0.62], [-0.1, 0.55], [0.05, 0.55], [0.3, 0.62]])
+	env.ambient_light_energy = _rampf(elev, [[-0.35, 0.62], [-0.1, 0.62], [0.0, 0.72], [0.1, 0.62], [0.3, 0.62]])
 	env.fog_light_color = _ramp(elev, [[-0.35, Color(0.05, 0.07, 0.14)], [-0.05, Color(0.40, 0.30, 0.38)], [0.06, Color(0.92, 0.62, 0.45)], [0.25, Color(0.70, 0.78, 0.88)]])
-	env.tonemap_exposure = _rampf(elev, [[-0.35, 1.45], [-0.05, 1.25], [0.15, 1.0]])
+	env.tonemap_exposure = _rampf(elev, [[-0.35, 1.45], [-0.05, 1.38], [0.05, 1.2], [0.2, 1.0]])
 	env.adjustment_saturation = _rampf(elev, [[-0.3, 0.72], [-0.1, 0.85], [0.0, 1.12], [0.2, 1.0]])
 	RenderingServer.global_shader_parameter_set("night", night_amount)
 	RenderingServer.global_shader_parameter_set("sun_dir", -sun.global_transform.basis.z if sun.is_inside_tree() else Vector3.UP)

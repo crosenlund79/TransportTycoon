@@ -18,6 +18,10 @@ var drawn := 0
 var _drawn_n := 0
 var label: Label
 var done := false
+var render_cpu := PackedFloat32Array()
+var render_gpu := PackedFloat32Array()
+var draw_calls := PackedFloat32Array()
+var prims := PackedFloat32Array()
 
 func setup(g: Game, n: int, secs: float) -> void:
 	game = g
@@ -27,6 +31,7 @@ func setup(g: Game, n: int, secs: float) -> void:
 	game.daynight.time_of_day = 0.42
 	game.daynight.enabled = false
 	game.rig.keyboard_enabled = false
+	RenderingServer.viewport_set_measure_render_time(game.get_viewport().get_viewport_rid(), true)
 
 func _process(dt: float) -> void:
 	if done:
@@ -51,6 +56,11 @@ func _process(dt: float) -> void:
 		sim_ms.append(game.world.sim_usec / 1000.0)
 		drawn += game.vview.drawn
 		_drawn_n += 1
+		var rid := game.get_viewport().get_viewport_rid()
+		render_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu())
+		render_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+		draw_calls.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		prims.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	if label:
 		label.text = "Benchmark: %d vehicles   %.0f s left" % [n_vehicles, maxf(0.0, total - _t)]
 	if _t >= total:
@@ -62,6 +72,12 @@ func _ms_per_day(ssum: float) -> float:
 	for f in frames:
 		days += minf(f / 1000.0, 0.1) / C.SECONDS_PER_DAY
 	return ssum / maxf(0.0001, days)
+
+static func _avg(a: PackedFloat32Array) -> float:
+	var t := 0.0
+	for x in a:
+		t += x
+	return t / maxf(1, a.size())
 
 func report() -> String:
 	var sorted := frames.duplicate()
@@ -86,6 +102,7 @@ func report() -> String:
 		"Vehicles: %d (%d trains, %d road vehicles) on a shared network (9 cells, each with two rail loops and a road grid)" % [game.world.vehicle_order.size(), trains, game.world.vehicle_order.size() - trains],
 		"Measured %.0f s after %.0f s warm-up at 1x speed, %d frames" % [duration, WARMUP, n],
 		"Average %.1f FPS (%.2f ms), median %.2f ms, 99th percentile %.2f ms (1%% low %.1f FPS)" % [1000.0 / maxf(0.01, avg), avg, p50, p99, 1000.0 / maxf(0.01, p99)],
+		"Render: CPU %.2f ms, GPU %.2f ms per frame (averages); %.0f draw calls, %.0f k primitives per frame" % [_avg(render_cpu), _avg(render_gpu), _avg(draw_calls), _avg(prims) / 1000.0],
 		"Simulation %.2f ms per frame on average; %.0f vehicles drawn per frame on average" % [ssum / maxf(1, sim_ms.size()), float(drawn) / maxf(1, _drawn_n)],
 		"Simulation cost %.0f ms per game day: at most about %.1f game days per real second (1x = 0.5, 8x = 4)" % [_ms_per_day(ssum), 1000.0 / maxf(0.01, _ms_per_day(ssum))],
 		"Resolution %dx%d, quality %s, renderer %s, vsync %s" % [vp.get_visible_rect().size.x, vp.get_visible_rect().size.y, Settings.QUALITY_NAMES[Settings.quality],

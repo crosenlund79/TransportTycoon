@@ -93,7 +93,7 @@ func setup(g: Game, audio_mgr) -> void:
 	guide.setup(self)
 	world.notified.connect(func(t, k, p): notify(t, k, p))
 	world.vehicle_income.connect(_on_income)
-	world.town_grew.connect(func(_t, _tile): pass)
+	world.town_grew.connect(func(_t, tile): if game.vview: game.vview.construction_dust(tile))
 	g.speed_changed.connect(_on_speed)
 	_on_speed(g.speed_idx)
 	get_viewport().size_changed.connect(_layout)

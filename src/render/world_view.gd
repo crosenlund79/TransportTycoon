@@ -104,10 +104,13 @@ func _add_surroundings(map: MapData) -> void:
 		for r in rings.size() - 1:
 			var ra: Array = rings[r]
 			var rb: Array = rings[r + 1]
-			var a0: Vector3 = Vector3(p0.x, p0.y * ra[1] + ra[2], p0.z) + n0 * ra[0]
-			var a1: Vector3 = Vector3(p1.x, p1.y * ra[1] + ra[2], p1.z) + n1 * ra[0]
-			var b0: Vector3 = Vector3(p0.x, p0.y * rb[1] + rb[2], p0.z) + n0 * rb[0]
-			var b1: Vector3 = Vector3(p1.x, p1.y * rb[1] + rb[2], p1.z) + n1 * rb[0]
+			# beyond the edge, river beds fill in instead of running on as trenches
+			var ya0: float = p0.y if r == 0 else maxf(p0.y, 0.0)
+			var ya1: float = p1.y if r == 0 else maxf(p1.y, 0.0)
+			var a0: Vector3 = Vector3(p0.x, ya0 * ra[1] + ra[2], p0.z) + n0 * ra[0]
+			var a1: Vector3 = Vector3(p1.x, ya1 * ra[1] + ra[2], p1.z) + n1 * ra[0]
+			var b0: Vector3 = Vector3(p0.x, maxf(p0.y, 0.0) * rb[1] + rb[2], p0.z) + n0 * rb[0]
+			var b1: Vector3 = Vector3(p1.x, maxf(p1.y, 0.0) * rb[1] + rb[2], p1.z) + n1 * rb[0]
 			for tri in [[a0, b0, b1], [a0, b1, a1]]:
 				var nn: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0])
 				if nn.length_squared() < 1e-10:

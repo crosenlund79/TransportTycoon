@@ -8,6 +8,7 @@ extends Node
 ##   --bench=N           open the benchmark network (no measurement)
 ##   --benchrun=N        run the timed benchmark with N vehicles, print the report and quit
 ##   --benchsecs=S       measured seconds for --benchrun (default 30)
+##   --quality=0..2      renderer quality for this run (Low, Medium, High), not saved
 ##   --presim=DAYS       simulate DAYS before showing the world
 ##   --speed=0..4        initial game speed
 ##   --cam=x,y,dist[,yaw]  --tod=0..1  --capture=out.png --frames=N  --nohud  --menu
@@ -28,6 +29,8 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	Settings.load_settings()
+	if args.has("quality"):
+		Settings.quality = clampi(int(args.quality), 0, 2)
 	if not args.has("capture") and not args.has("benchrun"):
 		Settings.apply_window()
 	get_tree().auto_accept_quit = false

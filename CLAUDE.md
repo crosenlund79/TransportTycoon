@@ -17,16 +17,37 @@ other FrogBox Games projects or from TransportTycoonUnity.
   `RoadVehicle`, `Vehicle` (orders, loading, transfers), `CargoSystem` (industries,
   towns, payment), `WorldGen`
 - `src/render`: Node3D views and procedural meshes (terrain chunks, infrastructure,
-  buildings, industries, MultiMesh vehicles); `shaders/`
+  buildings, industries, MultiMesh vehicles, `Nature`: tree species, hedgerows and
+  near-camera ground dressing); `shaders/` (`common.gdshaderinc` holds the noise
+  helpers and the drifting cloud shadows every lit world material applies)
 - `src/game`: `Game` (owns the World and views), camera rig, day/night, settings,
   save slots, benchmark network and runner
-- `src/ui`: HUD, construction tool controller, windows, minimap, guide, menus
+- `src/ui`: HUD, construction tool controller, windows, minimap, guide, menus;
+  `ui_kit.gd` is the theme ("heritage enamel": ink panels, brass rule, spaced-capital
+  headings), `emblem.gd` draws the winged-wheel mark
 - `src/audio`: audio manager; the WAVs in `assets/audio` come from `tools/gen_audio.py`
 - `tests/`: headless tests and acceptance scenarios (see below)
 - `export_presets.cfg`: the "Windows Desktop" preset (x86_64, PCK embedded in the exe)
 - `tools/`: `capture.sh` (Movie Maker screenshot), `shot.sh` (in-game screenshot with
-  game arguments), `bench.sh` (rendered benchmark), `check.sh` (compile every script),
-  `gen_audio.py`
+  game arguments), `shotset.sh` (named comparison shots of the demo save),
+  `bench.sh` (rendered benchmark), `check.sh` (compile every script), `gen_audio.py`
+
+## Rendering notes
+
+- Procedural meshes carry a material flag in UV.x. Object shader (`obj.gdshader`):
+  0 plain, 1 window (lit at night), 2 lamp, 3 always glowing, 4 process glow
+  (industries, only while working), 6 foliage sway, 8 shop/station glazing,
+  9 asphalt, 10 gravel, 11 roof tiles, 12 brick, 13 metal, 14 paving, 15 wood,
+  16 thatch, 17 corrugated sheet. `instance uniform float active` dims windows and
+  turns process glow off for idle industries. Vehicle shader: 2 lamps, 3 glow,
+  4 livery (tinted by INSTANCE_CUSTOM), 5 glass, 7 signal lamp, 8 bright steel, 9 brass.
+- Global shader uniforms: `night`, `wind_time`, `cloud_amount`, `sun_dir`.
+- Terrain colours come from two per-tile data textures (ground colour; mask:
+  field/paved, shore, rock, forest floor) blended in `terrain.gdshader`; perfectly
+  vertical terrain faces (levelled tiles) are drawn as stone retaining walls.
+- Industries (`industry_view.gd`) scale stockpile meshes with real stock and switch
+  smoke, machinery and glow with `Industry.working`. Steam driving wheels and rods are
+  separate MultiMesh kinds animated from the train's odometer.
 - `.github/workflows/build-windows.yml`: CI export, then a smoke test on Windows
 
 ## Time
@@ -89,9 +110,16 @@ Headless scripts hang instead of exiting on a script error: always use `timeout`
 read the error without a `grep` pipe. After adding a `class_name`, run `--import` once
 so the class is registered.
 
-`tests/make_demo_save.gd` builds a demo network into the manual save slot; then
+`tests/make_demo_save.gd` builds a demo network into the manual save slot (it prints
+"save: OK" and then has to be stopped by its timeout); then
 `tools/shot.sh captures/x.png 1600x900 --load=manual --cam=x,y,dist,yaw --open=vehicle:4`
-captures it.
+captures it, and `tools/shotset.sh PREFIX [RES] [names...]` captures the named set
+(overview, town, dusk, night, steam, i_coal, menu, ...) to `captures/PREFIX_<name>.png`.
+`tests/where.gd` prints where the demo save's towns, industries and vehicles are.
+
+The benchmark report includes render CPU/GPU time, draw calls and primitives per
+frame; `BENCH_ARGS=--quality=2 tools/bench.sh 1280x720 30 100` picks the quality preset
+(`--quality=0..2` works for any run and is not saved).
 
 `build/`, `captures/`, `.godot/` and `override.cfg` are gitignored.
 

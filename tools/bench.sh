@@ -9,7 +9,7 @@ OVR="$ROOT/override.cfg"
 trap 'rm -f "$OVR"' EXIT
 printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\nwindow/vsync/vsync_mode=0\n' "${RES%x*}" "${RES#*x}" > "$OVR"
 for n in $COUNTS; do
-  timeout 600 xvfb-run -a -s "-screen 0 ${RES}x24" godot --path "$ROOT" --rendering-driver vulkan -- --benchrun="$n" --benchsecs="$SECS" 2>&1 \
+  timeout 600 xvfb-run -a -s "-screen 0 ${RES}x24" godot --path "$ROOT" --rendering-driver vulkan -- --benchrun="$n" --benchsecs="$SECS" ${BENCH_ARGS:-} 2>&1 \
     | grep -A12 "Transport Tycoon benchmark"
   echo
 done
