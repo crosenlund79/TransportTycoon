@@ -19,11 +19,13 @@ var growth := 0.0
 var houses_built := 0         # houses added by growth since founding
 var radius := 6
 var history: Array = []       # monthly population
+var recent_pass := 0          # since the last growth tick
+var recent_goods := 0
 
 func to_dict() -> Dictionary:
 	var d := {}
 	for k in ["id", "name", "cx", "cy", "houses", "population", "pass_gen_month", "pass_trans_month", "goods_month",
-			"last_pass_gen", "last_pass_trans", "last_goods", "growth", "houses_built", "radius", "history"]:
+			"last_pass_gen", "last_pass_trans", "last_goods", "growth", "houses_built", "radius", "history", "recent_pass", "recent_goods"]:
 		d[k] = get(k)
 	return d
 

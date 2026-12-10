@@ -30,9 +30,9 @@ func _under_bridge_ok(i: int, x: int, y: int) -> bool:
 	var b: Dictionary = map.bridges[map.bridge_over[i]]
 	return map.tile_max(x, y) < b.level
 
-func _corners_within(x: int, y: int, lvl: int) -> bool:
+func _corners_within(x: int, y: int, lvl: int, tol: int = 1) -> bool:
 	for c in 4:
-		if absi(map.corner(x, y, c) - lvl) > 1:
+		if absi(map.corner(x, y, c) - lvl) > tol:
 			return false
 	return true
 
@@ -55,6 +55,9 @@ func _rail_options(x: int, y: int, p: int, d: int, lin: int, out: Array) -> void
 	var entry_e: int = Track.PIECE_EDGES[p][d]
 	var exit_e: int = Track.PIECE_EDGES[p][1 - d]
 	if bits & (1 << p) != 0:
+		# A depot is a dead end: track may leave or enter only through its door.
+		if ok_kind == C.Occ.DEPOT and (Track.is_depot_closed_edge(map, x, y, exit_e) or (lin != NONE and Track.is_depot_closed_edge(map, x, y, entry_e))):
+			return
 		var le := map.edge_level(x, y, entry_e)
 		if lin == NONE or le == lin:
 			out.append([map.edge_level(x, y, exit_e), 0.05, NONE])
@@ -924,7 +927,16 @@ func plan_depot(t: Vector2i, kind: String, entry: int) -> Dictionary:
 	var lvl := map.edge_level(t.x, t.y, entry)
 	if lvl == MapData.NO_LEVEL:
 		lvl = map.tile_max(t.x, t.y)
-	if not _corners_within(t.x, t.y, lvl):
+	# Match the height of the track or road the door opens onto.
+	var nx := t.x + C.DX[entry]
+	var ny := t.y + C.DY[entry]
+	if map.inb(nx, ny):
+		var ni := map.idx(nx, ny)
+		if (kind == "rail" and map.rail[ni] != 0) or (kind == "road" and map.road[ni] != 0):
+			var nl := map.edge_level(nx, ny, C.opposite(entry))
+			if nl != MapData.NO_LEVEL:
+				lvl = nl
+	if not _corners_within(t.x, t.y, lvl, 2):
 		return fail("Ground too uneven")
 	var cost: float = (C.COST.depot_road if kind == "road" else C.COST.depot_rail) + _tree_cost(i)
 	if not map.is_flat(t.x, t.y):

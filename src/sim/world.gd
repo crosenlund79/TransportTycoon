@@ -53,6 +53,19 @@ func _init() -> void:
 	roads = RoadNet.new(self)
 	cargo = CargoSystem.new(self)
 
+## Break reference cycles (vehicles <-> world) so a finished game is freed.
+func dispose() -> void:
+	for v in vehicle_order:
+		v.on_removed()
+		v.world = null
+	vehicle_order.clear()
+	vehicles.clear()
+	rail.world = null
+	roads.world = null
+	roads.on_tile.clear()
+	cargo.world = null
+	builder.world = null
+
 # --- Calendar -----------------------------------------------------------------
 func date_parts(d: int = -1) -> Vector3i:
 	if d < 0:

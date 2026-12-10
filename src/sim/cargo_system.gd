@@ -254,7 +254,7 @@ func deliver(st: Station, c: int, pk: Dictionary) -> float:
 	if not fed and st.town_id >= 0 and c == C.Cargo.GOODS:
 		var t: Town = world.towns[st.town_id]
 		t.goods_month += pk.a
-		t.set_meta("recent_goods", t.get_meta("recent_goods", 0) + pk.a)
+		t.recent_goods += pk.a
 	st.received_month[c] += pk.a
 	st.deliveries.push_front({"day": world.day, "cargo": c, "amount": pk.a, "income": income})
 	if st.deliveries.size() > 12:
@@ -268,7 +268,7 @@ func picked_up(st: Station, c: int, amount: int) -> void:
 	if c == C.Cargo.PASSENGERS and st.town_id >= 0 and amount > 0:
 		var t: Town = world.towns[st.town_id]
 		t.pass_trans_month += amount
-		t.set_meta("recent_pass", t.get_meta("recent_pass", 0) + amount)
+		t.recent_pass += amount
 
 # =============================================================================
 # Monthly statistics
@@ -367,11 +367,11 @@ func style_for(town: Town, x: int, y: int, rng: RandomNumberGenerator) -> int:
 	return 1 if rng.randf() < 0.5 else 0
 
 func _town_growth_tick(t: Town) -> void:
-	var recent_pass: int = t.get_meta("recent_pass", 0)
-	var recent_goods: int = t.get_meta("recent_goods", 0)
-	t.set_meta("recent_pass", 0)
-	t.set_meta("recent_goods", 0)
-	t.growth += 0.25 + recent_pass / 40.0 + recent_goods / 20.0
+	var recent_pass: int = t.recent_pass
+	var recent_goods: int = t.recent_goods
+	t.recent_pass = 0
+	t.recent_goods = 0
+	t.growth += 0.1 + recent_pass / 40.0 + recent_goods / 20.0
 	var built := 0
 	while t.growth >= GROWTH_COST and built < 3:
 		t.growth -= GROWTH_COST
@@ -396,6 +396,7 @@ func grow_town(t: Town) -> bool:
 		if not map.is_flat(best.x, best.y):
 			map.level_tile(best.x, best.y, map.tile_max(best.x, best.y))
 		var id := add_house(t, best.x, best.y, style_for(t, best.x, best.y, rng), rng)
+		t.houses_built += 1
 		_after_town_change(t, world.buildings[id].tile)
 		return true
 	# Rebuild a small house near the centre into a larger one.

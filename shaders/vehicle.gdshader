@@ -13,8 +13,9 @@ void vertex() {
 
 void fragment() {
 	vec3 col = pow(COLOR.rgb, vec3(2.2));
-	ROUGHNESS = 0.55;
-	METALLIC = 0.1;
+	ROUGHNESS = 0.7;
+	METALLIC = 0.0;
+	SPECULAR = 0.3;
 	if (v_flag > 3.5 && v_flag < 4.5) {
 		col *= v_custom.rgb * 1.6;
 		ROUGHNESS = 0.35;

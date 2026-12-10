@@ -98,7 +98,8 @@ func apply() -> void:
 	sky_mat.ground_bottom_color = Color(0.12, 0.12, 0.1).lerp(Color(0.3, 0.32, 0.28), day)
 	sky_mat.sun_angle_max = 30.0
 	env.ambient_light_energy = lerpf(0.55, 1.0, day)
-	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_sky_contribution = 0.5
+	env.ambient_light_color = Color(0.32, 0.36, 0.55).lerp(Color(0.86, 0.83, 0.76), day)
 	env.fog_light_color = Color(0.12, 0.15, 0.25).lerp(Color(0.74, 0.80, 0.88), day).lerp(Color(0.9, 0.65, 0.5), dusk * 0.5)
 	env.tonemap_exposure = lerpf(1.25, 1.0, day)
 	RenderingServer.global_shader_parameter_set("night", night_amount)

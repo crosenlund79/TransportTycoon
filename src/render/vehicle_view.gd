@@ -37,6 +37,7 @@ var _blink := 0.0
 var marker: MeshInstance3D
 var _t := 0.0
 var cull := true
+var cull_dist := 140.0
 var drawn := 0
 
 func setup(w: World, camera_rig: CameraRig) -> void:
@@ -137,7 +138,7 @@ func _process(dt: float) -> void:
 	_blink += dt
 	drawn = 0
 	var focus := rig.target if rig else Vector3(64, 0, 64)
-	var radius := (rig.dist * 1.9 + 10.0) if rig else 1e9
+	var radius := minf(rig.dist * 1.9 + 10.0, cull_dist) if rig else 1e9
 	var r2 := radius * radius
 	var show_beams := night > 0.15
 	for v in world.vehicle_order:
