@@ -1,0 +1,92 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  export:
+    name: Export Windows x64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-windows-templates
+
+      - name: Download Godot and Windows templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          V="$GODOT_VERSION"
+          BASE="https://github.com/godotengine/godot/releases/download/${V}-stable"
+          mkdir -p ~/godot/templates && cd ~/godot
+          curl -fsSL -o godot.zip     "$BASE/Godot_v${V}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$BASE/Godot_v${V}-stable_export_templates.tpz"
+          curl -fsSL -o SHA512-SUMS.txt "$BASE/SHA512-SUMS.txt"
+          grep -F "Godot_v${V}-stable_linux.x86_64.zip"     SHA512-SUMS.txt | sed 's/ [^ ]*$/ godot.zip/'     | sha512sum -c
+          grep -F "Godot_v${V}-stable_export_templates.tpz" SHA512-SUMS.txt | sed 's/ [^ ]*$/ templates.tpz/' | sha512sum -c
+          unzip -q godot.zip && mv "Godot_v${V}-stable_linux.x86_64" godot
+          unzip -jq templates.tpz templates/version.txt \
+            templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe \
+            templates/windows_release_x86_64_console.exe templates/windows_debug_x86_64_console.exe \
+            -d templates
+          rm godot.zip templates.tpz SHA512-SUMS.txt
+
+      - name: Install Godot
+        run: |
+          T="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$T" && cp ~/godot/templates/* "$T/"
+          sudo install -m755 ~/godot/godot /usr/local/bin/godot
+          godot --version
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Export release
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows Desktop" build/windows/TransportTycoon.exe
+          test -s build/windows/TransportTycoon.exe
+          ls -la build/windows
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TransportTycoon-windows-x64
+          path: build/windows/
+          if-no-files-found: error
+
+  smoke:
+    name: Smoke test on Windows
+    needs: export
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: TransportTycoon-windows-x64
+          path: build
+
+      - name: Boot exported game headless
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD "smoke.log"
+          $p = Start-Process -FilePath build\TransportTycoon.exe `
+            -ArgumentList '--headless','--quit-after','120','--log-file',"`"$log`"" `
+            -Wait -PassThru
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "Game exited with code $($p.ExitCode)" }
