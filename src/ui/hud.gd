@@ -112,28 +112,42 @@ func _build_top_bar() -> void:
 	add_child(bar)
 	var h := UI.hbox(10)
 	bar.add_child(h)
-	var cname := UI.label(world.company.name, 15, UI.ACCENT)
+	var mark := Emblem.new()
+	mark.custom_minimum_size = Vector2(62, 30)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(mark)
+	var cname := UI.heading(world.company.name, 14, UI.ACCENT)
 	cname.tooltip_text = "Your company"
 	cname.mouse_filter = Control.MOUSE_FILTER_PASS
 	h.add_child(cname)
-	money_label = UI.label("", 17, UI.GOOD)
+	var mp := UI.pill()
+	h.add_child(mp)
+	var mh := UI.hbox(10)
+	mp.add_child(mh)
+	money_label = UI.label("", 18, UI.GOOD)
+	money_label.add_theme_font_override("font", UI.bold_font())
 	money_label.tooltip_text = "Cash available. Click to open finances."
 	money_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	money_label.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: open_finances())
-	h.add_child(money_label)
+	mh.add_child(money_label)
 	loan_label = UI.label("", 13, UI.DIM)
-	h.add_child(loan_label)
+	mh.add_child(loan_label)
 	h.add_child(UI.spacer())
+	var dp := UI.pill()
+	h.add_child(dp)
+	var dh := UI.hbox(10)
+	dp.add_child(dh)
 	date_label = UI.label("", 17)
+	date_label.add_theme_font_override("font", UI.bold_font())
 	date_label.custom_minimum_size = Vector2(120, 0)
 	date_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	date_label.tooltip_text = "Game date. One day lasts 2 seconds at 1x speed."
 	date_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	h.add_child(date_label)
-	clock_label = UI.label("", 13, UI.DIM)
+	dh.add_child(date_label)
+	clock_label = UI.label("", 13, UI.ACCENT.darkened(0.1))
 	clock_label.tooltip_text = "Time of day (cosmetic)"
 	clock_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	h.add_child(clock_label)
+	dh.add_child(clock_label)
 	var names := ["II", "1x", "2x", "4x", "8x"]
 	var tips := ["Pause (Space). Building and inspection still work.", "Normal speed: 1 day = 2 s", "Double speed", "4x speed", "8x speed: 1 day = 0.25 s"]
 	for i in 5:
@@ -157,12 +171,17 @@ func _build_top_bar() -> void:
 		h.add_child(b2)
 
 func _bar_style() -> StyleBoxFlat:
-	var s := UI.panel_style(Color(0.09, 0.11, 0.14, 0.93), 0)
+	var s := UI.panel_style(Color(0.06, 0.075, 0.10, 0.92), 0)
 	s.content_margin_top = 5
 	s.content_margin_bottom = 5
+	s.content_margin_left = 8
 	s.border_width_top = 0
 	s.border_width_left = 0
 	s.border_width_right = 0
+	s.border_width_bottom = 2
+	s.border_color = UI.BRASS.darkened(0.35)
+	s.shadow_size = 8
+	s.shadow_offset = Vector2(0, 2)
 	return s
 
 var toolbar: PanelContainer
@@ -170,7 +189,7 @@ var top_bar: PanelContainer
 
 func _build_toolbar() -> void:
 	toolbar = PanelContainer.new()
-	toolbar.add_theme_stylebox_override("panel", UI.panel_style(Color(0.09, 0.11, 0.14, 0.93), 10))
+	toolbar.add_theme_stylebox_override("panel", UI.window_style(Color(0.06, 0.075, 0.10, 0.93), 10))
 	toolbar.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(toolbar)
 	var h := UI.hbox(4)
@@ -193,7 +212,7 @@ func _build_toolbar() -> void:
 		h.add_child(b)
 		tool_buttons[spec[0]] = b
 	tool_opts = PanelContainer.new()
-	tool_opts.add_theme_stylebox_override("panel", UI.panel_style(Color(0.09, 0.11, 0.14, 0.93), 8))
+	tool_opts.add_theme_stylebox_override("panel", UI.window_style(Color(0.06, 0.075, 0.10, 0.93), 8))
 	tool_opts.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(tool_opts)
 	var oh := UI.hbox(6)
@@ -356,7 +375,12 @@ func notify(text: String, kind: int = World.Note.INFO, pos: Vector2i = Vector2i(
 		news.pop_back()
 	var col: Color = [UI.TEXT, UI.GOOD, UI.WARN, UI.BAD][kind]
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UI.panel_style(Color(0.08, 0.1, 0.13, 0.92), 6))
+	var ts := UI.panel_style(Color(0.06, 0.075, 0.10, 0.93), 5)
+	ts.set_border_width_all(0)
+	ts.border_width_left = 4
+	ts.border_color = col if kind != World.Note.INFO else UI.BRASS
+	ts.content_margin_left = 12
+	p.add_theme_stylebox_override("panel", ts)
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	var l := UI.label(text, 14, col, true)
 	l.custom_minimum_size = Vector2(400, 0)
@@ -368,7 +392,9 @@ func notify(text: String, kind: int = World.Note.INFO, pos: Vector2i = Vector2i(
 	while toast_box.get_child_count() > 5:
 		toast_box.get_child(0).queue_free()
 		toast_box.remove_child(toast_box.get_child(0))
+	p.modulate.a = 0.0
 	var tw := create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.25)
 	tw.tween_interval(7.0)
 	tw.tween_property(p, "modulate:a", 0.0, 1.0)
 	tw.tween_callback(p.queue_free)

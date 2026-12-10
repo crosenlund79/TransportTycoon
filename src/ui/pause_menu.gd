@@ -22,7 +22,7 @@ func _init(a) -> void:
 	add_child(panel)
 	var v := UI.vbox(8)
 	panel.add_child(v)
-	var t := UI.label("Paused", 24, UI.ACCENT)
+	var t := UI.heading("Paused", 22)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	for spec in [["Resume", close_menu], ["Save game", _save], ["Load saved game", _load],

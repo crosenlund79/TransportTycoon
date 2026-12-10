@@ -26,7 +26,7 @@ func _ready() -> void:
 	kind = d.kind
 	var t: Town = hud.world.nearest_town(d.x, d.y)
 	set_title("%s depot%s" % ["Train" if kind == "rail" else "Road vehicle", (" near " + t.name) if t else ""])
-	body.add_child(UI.label("Vehicles inside", 15, UI.ACCENT))
+	body.add_child(UI.heading("Vehicles inside", 14))
 	list_box = UI.vbox(3)
 	body.add_child(list_box)
 	body.add_child(UI.sep())
@@ -38,7 +38,7 @@ func _ready() -> void:
 		_build_road_shop()
 
 func _build_road_shop() -> void:
-	shop.add_child(UI.label("Buy a road vehicle", 15, UI.ACCENT))
+	shop.add_child(UI.heading("Buy a road vehicle", 14))
 	for m in C.ROAD_VEHICLES:
 		var d: Dictionary = C.VEHICLES[m]
 		var row := UI.hbox(6)
@@ -73,7 +73,7 @@ func _buy_road(m: String) -> void:
 		hud.guide.poke()
 
 func _build_train_shop() -> void:
-	shop.add_child(UI.label("Consist editor", 15, UI.ACCENT))
+	shop.add_child(UI.heading("Consist editor", 14))
 	var lr := UI.hbox(5)
 	shop.add_child(lr)
 	lr.add_child(UI.label("Locomotives:", 14, UI.DIM))

@@ -1,39 +1,67 @@
 class_name UI
 ## Theme and small widget helpers for the code-built interface.
 
-const BG := Color(0.11, 0.13, 0.16, 0.94)
-const BG2 := Color(0.16, 0.19, 0.23, 0.97)
-const LINE := Color(0.32, 0.37, 0.44)
-const TEXT := Color(0.92, 0.93, 0.95)
-const DIM := Color(0.66, 0.70, 0.76)
-const ACCENT := Color(0.98, 0.72, 0.26)
+## Visual identity: "heritage enamel" - deep ink-blue panels with soft
+## shadows, a brass rule, cream text, bevelled buttons and spaced capitals.
+const BG := Color(0.075, 0.095, 0.125, 0.95)
+const BG2 := Color(0.12, 0.15, 0.19, 0.97)
+const INK := Color(0.045, 0.06, 0.08, 0.96)
+const LINE := Color(0.24, 0.29, 0.36)
+const TEXT := Color(0.94, 0.92, 0.87)
+const DIM := Color(0.64, 0.67, 0.72)
+const ACCENT := Color(0.95, 0.71, 0.32)
+const BRASS := Color(0.78, 0.58, 0.28)
 const GOOD := Color(0.45, 0.85, 0.45)
 const BAD := Color(1.0, 0.42, 0.36)
 const WARN := Color(1.0, 0.8, 0.35)
 const BLUE := Color(0.45, 0.72, 1.0)
 
 static var theme: Theme
+static var _heading_font: FontVariation
+static var _bold_font: FontVariation
+
+## Spaced, emboldened variant of the default font for headings and titles.
+static func heading_font() -> FontVariation:
+	if _heading_font == null:
+		_heading_font = FontVariation.new()
+		_heading_font.base_font = ThemeDB.fallback_font
+		_heading_font.variation_embolden = 0.55
+		_heading_font.spacing_glyph = 2
+	return _heading_font
+
+static func bold_font() -> FontVariation:
+	if _bold_font == null:
+		_bold_font = FontVariation.new()
+		_bold_font.base_font = ThemeDB.fallback_font
+		_bold_font.variation_embolden = 0.6
+	return _bold_font
 
 static func make_theme() -> Theme:
 	if theme:
 		return theme
 	theme = Theme.new()
 	theme.default_font_size = 15
-	var panel := _box(BG, 8, LINE, 1)
+	theme.set_font("bold_font", "RichTextLabel", bold_font())
+	var panel := panel_style()
 	theme.set_stylebox("panel", "PanelContainer", panel)
 	theme.set_stylebox("panel", "Panel", panel)
-	var btn := _box(Color(0.2, 0.24, 0.29), 6, Color(0.36, 0.42, 0.5), 1)
-	btn.content_margin_left = 10; btn.content_margin_right = 10
+	# Bevelled buttons: lighter top edge, dark bottom lip.
+	var btn := _box(Color(0.15, 0.18, 0.23), 5, Color(0.29, 0.34, 0.41), 1)
+	btn.border_width_bottom = 2
+	btn.border_color = Color(0.27, 0.32, 0.39)
+	btn.content_margin_left = 11; btn.content_margin_right = 11
 	btn.content_margin_top = 5; btn.content_margin_bottom = 5
 	var hov := btn.duplicate() as StyleBoxFlat
-	hov.bg_color = Color(0.27, 0.32, 0.39)
-	hov.border_color = ACCENT.darkened(0.2)
+	hov.bg_color = Color(0.21, 0.25, 0.31)
+	hov.border_color = BRASS
 	var prs := btn.duplicate() as StyleBoxFlat
-	prs.bg_color = Color(0.36, 0.3, 0.17)
+	prs.bg_color = Color(0.40, 0.29, 0.12)
 	prs.border_color = ACCENT
+	prs.border_width_bottom = 1
+	prs.border_width_top = 2
 	var dis := btn.duplicate() as StyleBoxFlat
-	dis.bg_color = Color(0.17, 0.19, 0.22)
-	dis.border_color = Color(0.25, 0.27, 0.3)
+	dis.bg_color = Color(0.11, 0.13, 0.16)
+	dis.border_color = Color(0.2, 0.22, 0.26)
 	for t in ["Button", "OptionButton", "MenuButton"]:
 		theme.set_stylebox("normal", t, btn)
 		theme.set_stylebox("hover", t, hov)
@@ -52,7 +80,9 @@ static func make_theme() -> Theme:
 	le.content_margin_top = 4; le.content_margin_bottom = 4
 	theme.set_stylebox("normal", "LineEdit", le)
 	theme.set_stylebox("focus", "LineEdit", _box(Color(0.08, 0.09, 0.11), 5, ACCENT, 1))
-	var tip := _box(Color(0.06, 0.07, 0.09, 0.97), 5, ACCENT.darkened(0.3), 1)
+	var tip := _box(Color(0.05, 0.06, 0.08, 0.97), 5, BRASS.darkened(0.2), 1)
+	tip.shadow_color = Color(0, 0, 0, 0.4)
+	tip.shadow_size = 6
 	tip.content_margin_left = 8; tip.content_margin_right = 8
 	tip.content_margin_top = 5; tip.content_margin_bottom = 5
 	theme.set_stylebox("panel", "TooltipPanel", tip)
@@ -69,9 +99,11 @@ static func make_theme() -> Theme:
 	theme.set_stylebox("slider", "HSlider", hs)
 	theme.set_stylebox("grabber_area", "HSlider", _box(ACCENT.darkened(0.25), 3, Color(0, 0, 0, 0), 0))
 	theme.set_stylebox("grabber_area_highlight", "HSlider", _box(ACCENT, 3, Color(0, 0, 0, 0), 0))
-	var pm := _box(Color(0.12, 0.14, 0.17, 0.98), 5, LINE, 1)
+	var pm := _box(Color(0.08, 0.1, 0.13, 0.98), 5, LINE, 1)
+	pm.shadow_color = Color(0, 0, 0, 0.45)
+	pm.shadow_size = 8
 	theme.set_stylebox("panel", "PopupMenu", pm)
-	theme.set_stylebox("hover", "PopupMenu", _box(Color(0.3, 0.26, 0.16), 3, Color(0, 0, 0, 0), 0))
+	theme.set_stylebox("hover", "PopupMenu", _box(Color(0.38, 0.28, 0.12), 3, Color(0, 0, 0, 0), 0))
 	theme.set_color("font_color", "PopupMenu", TEXT)
 	theme.set_stylebox("panel", "ItemList", _box(Color(0.08, 0.09, 0.11), 5, LINE, 1))
 	theme.set_stylebox("separator", "HSeparator", _line())
@@ -91,12 +123,43 @@ static func _box(bg: Color, r: int, border: Color, bw: int) -> StyleBoxFlat:
 
 static func _line() -> StyleBoxLine:
 	var l := StyleBoxLine.new()
-	l.color = Color(0.3, 0.34, 0.4)
+	l.color = Color(0.24, 0.28, 0.34)
 	l.thickness = 1
 	return l
 
 static func panel_style(bg: Color = BG, r: int = 8) -> StyleBoxFlat:
-	return _box(bg, r, LINE, 1)
+	var s := _box(bg, r, LINE, 1)
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 10
+	s.shadow_offset = Vector2(0, 3)
+	return s
+
+## Window / dialog frame: a panel with a brass rule along its top edge.
+static func window_style(bg: Color = BG, r: int = 8) -> StyleBoxFlat:
+	var s := panel_style(bg, r)
+	s.border_width_top = 3
+	s.border_color = BRASS.darkened(0.45)
+	s.border_blend = false
+	s.shadow_color = Color(0, 0, 0, 0.5)
+	s.shadow_size = 16
+	s.shadow_offset = Vector2(0, 6)
+	return s
+
+## Section heading in spaced capitals with a brass tint.
+static func heading(text: String, size: int = 13, color: Color = ACCENT) -> Label:
+	var l := label(text.to_upper(), size, color)
+	l.add_theme_font_override("font", heading_font())
+	return l
+
+## Small rounded "pill" container (money, date, counters).
+static func pill(bg: Color = Color(0.03, 0.04, 0.06, 0.65)) -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := _box(bg, 12, Color(1, 1, 1, 0.06), 1)
+	s.content_margin_left = 12; s.content_margin_right = 12
+	s.content_margin_top = 2; s.content_margin_bottom = 2
+	p.add_theme_stylebox_override("panel", s)
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	return p
 
 static func label(text: String, size: int = 15, color: Color = TEXT, wrap := false) -> Label:
 	var l := Label.new()

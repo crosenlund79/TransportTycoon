@@ -51,7 +51,7 @@ func _init(vehicle) -> void:
 	body.add_child(UI.sep())
 	var oh := UI.hbox(6)
 	body.add_child(oh)
-	oh.add_child(UI.label("Route", 16, UI.ACCENT))
+	oh.add_child(UI.heading("Route", 14))
 	oh.add_child(UI.spacer())
 	orders_box = UI.vbox(3)
 	body.add_child(orders_box)

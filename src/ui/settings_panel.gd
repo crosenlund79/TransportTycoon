@@ -13,7 +13,7 @@ func _init(g: Game) -> void:
 	custom_minimum_size = Vector2(460, 0)
 	var v := UI.vbox(10)
 	add_child(v)
-	v.add_child(UI.label("Settings", 22, UI.ACCENT))
+	v.add_child(UI.heading("Settings", 20))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)

@@ -144,18 +144,20 @@ func load_game(auto: bool) -> void:
 		return
 	_start(w, true)
 	game.set_speed(1)
-	hud.guide.visible = false
-	hud.notify("Game loaded: %s." % w.date_string(), World.Note.INFO)
+	if hud:
+		hud.guide.visible = false
+		hud.notify("Game loaded: %s." % w.date_string(), World.Note.INFO)
 
 func show_menu() -> void:
 	var w := World.new()
 	WorldGen.generate(w, 1950)
 	_start(w, false)
 	game.set_speed(1)
-	game.daynight.time_of_day = 0.4
+	game.daynight.time_of_day = 0.66
 	game.rig.keyboard_enabled = false
 	var t: Town = w.towns[0]
-	game.rig.look_at_tile(t.cx + 0.5, t.cy + 0.5, 34.0, true)
+	game.rig._t_yaw = deg_to_rad(200.0)
+	game.rig.look_at_tile(t.cx + 0.5, t.cy + 0.5, 24.0, true)
 	menu = MainMenu.new(self)
 	ui_layer.add_child(menu)
 	_menu_spin = true
