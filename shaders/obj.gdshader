@@ -1,12 +1,15 @@
 shader_type spatial;
 // Static world objects: vertex colours plus a per-vertex material flag in UV.x.
 //  0 plain              1 window (some lit at night)   2 lamp (lit at night)
-//  3 always glowing     6 foliage (wind sway)          8 shop / station glazing (lit at night)
+//  3 always glowing     4 process glow (industries, only while active)
+//  6 foliage (wind sway)          8 shop / station glazing (lit at night)
 //  9 asphalt           10 gravel / ballast            11 roof tiles
 // 12 brick             13 metal (painted, slightly glossy) 14 paving / concrete slabs
 // 15 wood planks       16 thatch                       17 corrugated sheet
 // Patterns are procedural in world space and fade out with distance.
 #include "res://shaders/common.gdshaderinc"
+// Industries set this to 0 while idle: windows dim, process glow goes out.
+instance uniform float active = 1.0;
 varying float v_flag;
 varying vec3 v_wpos;
 varying vec3 v_wnrm;
@@ -100,14 +103,14 @@ void fragment() {
 	if (f == 1) {
 		float on = step(0.38, hash(floor(wp * 6.0)));
 		float warm = hash(floor(wp * 6.0) + 7.0);
-		float lit = smoothstep(0.25, 0.7, night) * on;
+		float lit = smoothstep(0.25, 0.7, night) * on * mix(0.25, 1.0, active);
 		vec3 lamp = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.86, 0.62), warm);
 		ALBEDO = mix(lin, vec3(0.05, 0.05, 0.06), lit);
 		EMISSION = lamp * lit * 2.6;
 		ROUGHNESS = 0.12;
 		SPECULAR = 0.6;
 	} else if (f == 8) {
-		float lit = smoothstep(0.2, 0.6, night);
+		float lit = smoothstep(0.2, 0.6, night) * mix(0.2, 1.0, active);
 		ALBEDO = mix(lin, vec3(0.05), lit);
 		EMISSION = vec3(1.0, 0.80, 0.52) * lit * 3.2;
 		ROUGHNESS = 0.1;
@@ -117,5 +120,10 @@ void fragment() {
 		EMISSION = vec3(1.0, 0.82, 0.52) * lit * 6.0;
 	} else if (f == 3) {
 		EMISSION = lin * 2.5;
+	} else if (f == 4) {
+		// process glow (furnaces, burners): flickers while the industry works
+		float fl = 0.75 + 0.25 * c_noise(vec2(TIME * 6.0, wp.x * 3.0 + wp.z));
+		EMISSION = lin * 6.0 * fl * active;
+		ALBEDO = mix(lin, lin * 0.15, active);
 	}
 }

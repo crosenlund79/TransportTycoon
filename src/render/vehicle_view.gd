@@ -58,6 +58,9 @@ func setup(w: World, camera_rig: CameraRig) -> void:
 	_puff_life.fill(0.0)
 	_make_kind("loco_steam", VehicleMesher.steam(), mat)
 	_make_kind("loco_diesel", VehicleMesher.diesel(), mat)
+	_make_kind("steam_wheel", VehicleMesher.steam_wheel(), mat)
+	_make_kind("steam_rod", VehicleMesher.steam_rod(), mat)
+	_make_kind("steam_main_rod", VehicleMesher.steam_main_rod(), mat, false)
 	for m in C.WAGONS:
 		_make_kind(m, VehicleMesher.wagon(m), mat)
 		var cg: int = C.VEHICLES[m].cargo
@@ -193,6 +196,32 @@ func _draw_train(t: Train, tint: Color, beams: bool, dt: float) -> void:
 				_put("beam", bx, Color(1, 1, 1, 1))
 		if C.VEHICLES[m].kind == C.VKind.LOCO:
 			_loco_smoke(t, m, xf, u.flip, dt)
+			if m == "loco_steam":
+				_steam_gear(t, xf, u.flip, tint)
+
+## Spoked driving wheels turning with the distance run, coupling rods riding
+## on the crank pins (quartered: the two sides are 90 degrees apart) and
+## connecting rods back to the crossheads.
+func _steam_gear(t: Train, xf: Transform3D, flip: bool, tint: Color) -> void:
+	var r := VehicleMesher.STEAM_DRIVER_R
+	var a: float = (t.head / r) * (1.0 if flip else -1.0)
+	var wb := Basis(Vector3.RIGHT, a)
+	var custom := Color(tint.r, tint.g, tint.b, 1.0)
+	for z in VehicleMesher.STEAM_DRIVERS:
+		_put("steam_wheel", xf * Transform3D(wb, Vector3(0, r, z)), custom)
+	var zs: Array = VehicleMesher.STEAM_DRIVERS
+	var mid: float = (zs[0] + zs[2]) * 0.5
+	var rc := VehicleMesher.STEAM_CRANK
+	for s in [-1.0, 1.0]:
+		var ph := a + (PI * 0.5 if s > 0.0 else 0.0)
+		var off := Vector3(0, cos(ph) * rc, sin(ph) * rc)
+		var x: float = s * VehicleMesher.STEAM_ROD_X
+		_put("steam_rod", xf * Transform3D(Basis(), Vector3(x, r, mid) + off), Color(1, 1, 1, 1))
+		var pin := Vector3(x + s * 0.008, r + off.y, float(zs[1]) + off.z)
+		var head := Vector3(x + s * 0.008, 0.083, VehicleMesher.STEAM_CROSSHEAD_Z + off.z)
+		var d := head - pin
+		var rb := Basis.looking_at(d.normalized(), Vector3.UP) * Basis.from_scale(Vector3(1, 1, d.length()))
+		_put("steam_main_rod", xf * Transform3D(rb, pin), Color(1, 1, 1, 1))
 
 func _loco_smoke(t: Train, m: String, xf: Transform3D, _flip: bool, dt: float) -> void:
 	var key := t.id * 16 + 1
@@ -202,7 +231,7 @@ func _loco_smoke(t: Train, m: String, xf: Transform3D, _flip: bool, dt: float) -
 		acc += dt * (1.2 + moving * 7.0)
 		while acc >= 1.0:
 			acc -= 1.0
-			var p := xf * Vector3(0, 0.34, -0.31)
+			var p := xf * Vector3(0, 0.37, -0.345)
 			var g := 0.86 + randf() * 0.1
 			_spawn_puff(p, Vector3(randf_range(-0.05, 0.05), 0.35 + moving * 0.2, randf_range(-0.05, 0.05)), 2.2 + randf(), 0.08, Color(g, g, g, 0.55))
 	else:
@@ -210,7 +239,7 @@ func _loco_smoke(t: Train, m: String, xf: Transform3D, _flip: bool, dt: float) -
 		acc += dt * (2.0 if working else 0.3)
 		while acc >= 1.0:
 			acc -= 1.0
-			var p2 := xf * Vector3(0, 0.33, -0.08)
+			var p2 := xf * Vector3(0, 0.34, 0.04)
 			_spawn_puff(p2, Vector3(0, 0.3, 0), 1.4, 0.05, Color(0.25, 0.25, 0.26, 0.35))
 	_spawn_acc[key] = acc
 

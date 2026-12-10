@@ -51,7 +51,7 @@ func setup(w: World) -> void:
 		tree_meshes.append(Nature.tree_mesh(k))
 	pool_mat = ShaderMaterial.new()
 	pool_mat.shader = load("res://shaders/pool.gdshader")
-	pool_mesh = pool_quad(1.6)
+	pool_mesh = pool_quad(1.05)
 	var nc := ceili(float(w.map.w) / C.CHUNK)
 	for cy in nc:
 		for cx in nc:
@@ -71,34 +71,58 @@ func setup(w: World) -> void:
 		industry_views[ind.id] = iv
 	w.tiles_changed.connect(_on_tiles_changed)
 
-## Low land outside the playable map so the world does not end in the sky.
+## Land outside the playable map so the world does not end in the sky: a
+## ring that starts exactly at the map's edge heights (hiding the terrain
+## skirts) and slopes gently down and away to the horizon.
 func _add_surroundings(map: MapData) -> void:
+	var W := map.w
+	var H := map.h
+	var pts: Array = []      # [position on the edge, outward normal]
+	var hs := C.H_STEP
+	for x in W + 1:
+		pts.append([Vector3(x, map.corner(mini(x, W - 1), 0, 0 if x < W else 1) * hs, 0), Vector3(0, 0, -1)])
+	pts.append([pts[-1][0], Vector3(1, 0, -1)])
+	for y in H + 1:
+		pts.append([Vector3(W, map.corner(W - 1, mini(y, H - 1), 1 if y < H else 2) * hs, y), Vector3(1, 0, 0)])
+	pts.append([pts[-1][0], Vector3(1, 0, 1)])
+	for x in range(W, -1, -1):
+		pts.append([Vector3(x, map.corner(mini(x, W - 1), H - 1, 3 if x < W else 2) * hs, H), Vector3(0, 0, 1)])
+	pts.append([pts[-1][0], Vector3(-1, 0, 1)])
+	for y in range(H, -1, -1):
+		pts.append([Vector3(0, map.corner(0, mini(y, H - 1), 0 if y < H else 3) * hs, y), Vector3(-1, 0, 0)])
+	pts.append([pts[-1][0], Vector3(-1, 0, -1)])
+	pts.append(pts[0])
+	var rings := [[0.0, 1.0, 0.0], [5.0, 0.55, -0.3], [18.0, 0.2, -0.9], [60.0, 0.0, -1.8], [260.0, 0.0, -2.6]]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var col := Color(0.36, 0.52, 0.28)
-	var y := -0.25
-	var W := float(map.w)
-	var H := float(map.h)
-	var R := 260.0
-	# Four slabs around the map, each a quad sloping down from the map edge.
-	var quads := [
-		[Vector3(-R, y - 2.0, -R), Vector3(W + R, y - 2.0, -R), Vector3(W, y, 0), Vector3(0, y, 0)],
-		[Vector3(0, y, H), Vector3(W, y, H), Vector3(W + R, y - 2.0, H + R), Vector3(-R, y - 2.0, H + R)],
-		[Vector3(-R, y - 2.0, -R), Vector3(0, y, 0), Vector3(0, y, H), Vector3(-R, y - 2.0, H + R)],
-		[Vector3(W, y, 0), Vector3(W + R, y - 2.0, -R), Vector3(W + R, y - 2.0, H + R), Vector3(W, y, H)],
-	]
-	for q in quads:
-		for idx in [0, 1, 2, 0, 2, 3]:
-			st.set_color(col)
-			st.set_normal(Vector3.UP)
-			st.add_vertex(q[idx])
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = 1.0
+	for i in pts.size() - 1:
+		var p0: Vector3 = pts[i][0]
+		var n0: Vector3 = pts[i][1]
+		var p1: Vector3 = pts[i + 1][0]
+		var n1: Vector3 = pts[i + 1][1]
+		for r in rings.size() - 1:
+			var ra: Array = rings[r]
+			var rb: Array = rings[r + 1]
+			var a0: Vector3 = Vector3(p0.x, p0.y * ra[1] + ra[2], p0.z) + n0 * ra[0]
+			var a1: Vector3 = Vector3(p1.x, p1.y * ra[1] + ra[2], p1.z) + n1 * ra[0]
+			var b0: Vector3 = Vector3(p0.x, p0.y * rb[1] + rb[2], p0.z) + n0 * rb[0]
+			var b1: Vector3 = Vector3(p1.x, p1.y * rb[1] + rb[2], p1.z) + n1 * rb[0]
+			for tri in [[a0, b0, b1], [a0, b1, a1]]:
+				var nn: Vector3 = (tri[2] - tri[0]).cross(tri[1] - tri[0])
+				if nn.length_squared() < 1e-10:
+					continue
+				nn = nn.normalized()
+				if nn.y < 0.0:
+					nn = -nn
+					tri = [tri[0], tri[2], tri[1]]
+				for v in tri:
+					st.set_color(col)
+					st.set_normal(nn)
+					st.add_vertex(v)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = mat
+	mi.material_override = terrain_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 

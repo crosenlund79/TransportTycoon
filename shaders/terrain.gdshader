@@ -116,11 +116,26 @@ void fragment() {
 	float steep = 1.0 - smoothstep(0.55, 0.85, up);
 	float strata = 0.5 + 0.5 * sin(v_wpos.y * 26.0 + c_noise(wp * 3.0) * 3.0);
 	vec3 rock = mix(vec3(0.36, 0.33, 0.29), vec3(0.52, 0.49, 0.44), strata) * (0.85 + fine * 0.3);
-	float rockiness = max(steep, m.b * (0.55 + 0.45 * smoothstep(0.4, 0.7, c_noise(wp * 1.7))));
+	float rockiness = max(steep, m.b * smoothstep(0.45, 0.6, c_noise(wp * 2.3) * 0.7 + c_noise(wp * 7.0) * 0.3) * 0.85);
 	// Lower parts of steep cuts are earthy.
 	vec3 soil = vec3(0.30, 0.22, 0.15) * (0.85 + fine * 0.3);
 	vec3 cut = mix(soil, rock, smoothstep(0.35, 0.65, c_noise(v_wpos.xz * 2.0 + v_wpos.y * 3.0)));
 	col = mix(col, steep > 0.5 ? cut : rock, rockiness);
+	// Vertical faces only occur where building levelled a tile: dressed-stone
+	// retaining wall with coursed blocks and a capping course.
+	float wall = 1.0 - smoothstep(0.04, 0.12, abs(v_nrm.y));
+	if (wall > 0.0) {
+		vec2 t2 = normalize(vec2(v_nrm.z, -v_nrm.x) + 1e-5);
+		float along = dot(v_wpos.xz, t2);
+		float row = floor(v_wpos.y * 9.0);
+		vec2 bc = vec2(along * 5.0 + mod(row, 2.0) * 0.5, v_wpos.y * 9.0);
+		vec2 bf = fract(bc);
+		float joint = max(1.0 - smoothstep(0.0, 0.06, min(bf.x, 1.0 - bf.x)), 1.0 - smoothstep(0.0, 0.1, min(bf.y, 1.0 - bf.y)));
+		float bv = c_hash2(floor(bc));
+		vec3 stone = vec3(0.56, 0.53, 0.48) * (0.82 + bv * 0.28) * (0.9 + fine * 0.15);
+		stone = mix(stone, vec3(0.30, 0.29, 0.27), joint * 0.6);
+		col = mix(col, stone, wall);
+	}
 	// Gentle slopes facing away from the sun are slightly lusher.
 	col *= 0.95 + 0.05 * up;
 

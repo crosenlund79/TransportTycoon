@@ -145,11 +145,11 @@ func apply() -> void:
 	sky_mat.set_shader_parameter("cloud_shade", _ramp(elev, [[-0.3, Color(0.05, 0.06, 0.12)], [-0.05, Color(0.35, 0.28, 0.42)], [0.08, Color(0.62, 0.52, 0.58)], [0.3, Color(0.70, 0.75, 0.84)]]))
 	sky_mat.set_shader_parameter("cloud_cover", 0.42)
 	sky_mat.set_shader_parameter("dusk", dusk)
-	env.ambient_light_color = _ramp(elev, [[-0.35, Color(0.20, 0.27, 0.50)], [-0.1, Color(0.30, 0.32, 0.52)], [0.02, Color(0.62, 0.50, 0.52)], [0.2, Color(0.68, 0.74, 0.86)], [0.5, Color(0.72, 0.80, 0.92)]])
+	env.ambient_light_color = _ramp(elev, [[-0.35, Color(0.24, 0.32, 0.62)], [-0.1, Color(0.30, 0.32, 0.55)], [0.02, Color(0.62, 0.50, 0.52)], [0.2, Color(0.68, 0.74, 0.86)], [0.5, Color(0.72, 0.80, 0.92)]])
 	env.ambient_light_energy = _rampf(elev, [[-0.35, 0.62], [-0.1, 0.55], [0.05, 0.55], [0.3, 0.62]])
 	env.fog_light_color = _ramp(elev, [[-0.35, Color(0.05, 0.07, 0.14)], [-0.05, Color(0.40, 0.30, 0.38)], [0.06, Color(0.92, 0.62, 0.45)], [0.25, Color(0.70, 0.78, 0.88)]])
 	env.tonemap_exposure = _rampf(elev, [[-0.35, 1.45], [-0.05, 1.25], [0.15, 1.0]])
-	env.adjustment_saturation = _rampf(elev, [[-0.3, 0.9], [0.0, 1.12], [0.2, 1.0]])
+	env.adjustment_saturation = _rampf(elev, [[-0.3, 0.72], [-0.1, 0.85], [0.0, 1.12], [0.2, 1.0]])
 	RenderingServer.global_shader_parameter_set("night", night_amount)
 	RenderingServer.global_shader_parameter_set("sun_dir", -sun.global_transform.basis.z if sun.is_inside_tree() else Vector3.UP)
 

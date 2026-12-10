@@ -137,6 +137,14 @@ static func hedges_chunk(map: MapData, cx: int, cy: int) -> ArrayMesh:
 	for y in range(y0, mini(y0 + C.CHUNK, map.h)):
 		for x in range(x0, mini(x0 + C.CHUNK, map.w)):
 			var i := map.idx(x, y)
+			if map.ground[i] == C.Ground.ROCK and _free(map, x, y):
+				# Boulder outcrop, seen from any distance
+				for k in 2 + _h(x, y, 300) % 3:
+					var bp := _spot(map, x, y, k + 301)
+					var sc := 0.7 + _hf(x, y, k + 302) * 1.1
+					var col := Color(0.50, 0.48, 0.44).lerp(Color(0.60, 0.57, 0.50), _hf(x, y, k + 303))
+					mb.blob(Transform3D(Basis(Vector3.UP, _hf(x, y, k + 304) * TAU), bp + Vector3(0, 0.02 * sc, 0)), Vector3(0.12, 0.07, 0.1) * sc, col, 0.0, x * 17 + y * 3 + k, 0.5, 0.4)
+				continue
 			if map.ground[i] != C.Ground.FIELD or not _free(map, x, y):
 				continue
 			for e in 4:

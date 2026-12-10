@@ -20,6 +20,8 @@ var _t_dist := 26.0
 var _dragging_pan := false
 var _dragging_rot := false
 var follow: Object = null      # vehicle with world_position()
+var chase := true              # while following, swing round behind the direction of travel
+var _last_follow_pos := Vector3.INF
 var edge_scroll := false
 var keyboard_enabled := true
 
@@ -45,8 +47,10 @@ func look_at_tile(x: float, y: float, d: float = -1.0, instant := false) -> void
 
 func set_follow(v: Object) -> void:
 	follow = v
+	chase = true
+	_last_follow_pos = Vector3.INF
 	if v != null:
-		_t_dist = minf(_t_dist, 9.0)
+		_t_dist = minf(_t_dist, 6.0)
 
 func pitch_for(d: float) -> float:
 	var t := clampf((d - MIN_DIST) / 60.0, 0.0, 1.0)
@@ -70,6 +74,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_pan(Vector2(-mm.relative.x, -mm.relative.y) * k)
 		elif _dragging_rot:
 			_t_yaw -= mm.relative.x * 0.006
+			chase = false
 			_t_dist = clampf(_t_dist * (1.0 + mm.relative.y * 0.003), MIN_DIST, MAX_DIST)
 
 func _zoom(f: float, mouse: Vector2) -> void:
@@ -110,8 +115,12 @@ func _process(dt: float) -> void:
 		if mv != Vector2.ZERO:
 			var spd := (8.0 + _t_dist * 1.1) * dt * (2.5 if Input.is_key_pressed(KEY_SHIFT) else 1.0)
 			_pan(Vector2(mv.x, -mv.y) * spd)
-		if Input.is_key_pressed(KEY_Q): _t_yaw += dt * 1.6
-		if Input.is_key_pressed(KEY_E): _t_yaw -= dt * 1.6
+		if Input.is_key_pressed(KEY_Q):
+			_t_yaw += dt * 1.6
+			chase = false
+		if Input.is_key_pressed(KEY_E):
+			_t_yaw -= dt * 1.6
+			chase = false
 		if Input.is_key_pressed(KEY_PAGEUP) or Input.is_key_pressed(KEY_EQUAL) or Input.is_key_pressed(KEY_KP_ADD):
 			_t_dist = clampf(_t_dist * (1.0 - dt * 1.5), MIN_DIST, MAX_DIST)
 		if Input.is_key_pressed(KEY_PAGEDOWN) or Input.is_key_pressed(KEY_MINUS) or Input.is_key_pressed(KEY_KP_SUBTRACT):
@@ -122,6 +131,14 @@ func _process(dt: float) -> void:
 		else:
 			var p: Vector3 = follow.call("world_position")
 			_t_target = Vector3(p.x, 0, p.z)
+			# Chase view: a three-quarter angle behind the direction of travel.
+			if chase and _last_follow_pos != Vector3.INF:
+				var mv3 := p - _last_follow_pos
+				mv3.y = 0.0
+				if mv3.length() > 0.002 and mv3.length() < 2.0:
+					var want := atan2(-mv3.x, -mv3.z) + 0.55
+					_t_yaw = lerp_angle(_t_yaw, want, 1.0 - exp(-dt * 1.6))
+			_last_follow_pos = p
 	var k := 1.0 - exp(-dt * 9.0)
 	target = target.lerp(_t_target, k)
 	yaw = lerp_angle(yaw, _t_yaw, k)
@@ -130,7 +147,7 @@ func _process(dt: float) -> void:
 	if map:
 		ground = map.height_at(clampf(target.x, 0, map.w - 0.01), clampf(target.z, 0, map.h - 0.01))
 		if follow != null:
-			ground = follow.call("world_position").y
+			ground = follow.call("world_position").y + 0.12
 	target.y = lerpf(target.y, ground, k)
 	var pitch := pitch_for(dist)
 	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
