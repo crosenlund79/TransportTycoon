@@ -123,5 +123,15 @@ measured on a busier container): no simulation regression.
 - Tag `Prototype001_Frozen` and the release with the frozen exe still need to be created
   by someone with push rights (see Preservation).
 
+## Build
+- CI run 48668747457 (workflow_dispatch on `VisualPass01` at commit 0517111): Windows
+  export and Windows smoke test passed. Artifact **TransportTycoon-windows-x64**
+  (id 16465912244, expires 2027-03-10): exe 110,014,704 bytes, SHA256
+  `42ccd4658d629c9be48f813f3b9dbe1836b060e7ee28f4e03ecc3676d40d203e`.
+  Later commits only change PROGRESS.md.
+- The Prototype 001 artifact (id 16363605059) is untouched and still available.
+
+Finished 2026-12-10 23:08 UTC (about 2 h 10 min after the start).
+
 ## History
 The Prototype 001 progress log is `PROGRESS.md` at commit `5b5048d`.
