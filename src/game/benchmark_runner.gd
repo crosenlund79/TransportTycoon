@@ -57,6 +57,12 @@ func _process(dt: float) -> void:
 		done = true
 		finished.emit(report())
 
+func _ms_per_day(ssum: float) -> float:
+	var days := 0.0
+	for f in frames:
+		days += minf(f / 1000.0, 0.1) / C.SECONDS_PER_DAY
+	return ssum / maxf(0.0001, days)
+
 func report() -> String:
 	var sorted := frames.duplicate()
 	sorted.sort()
@@ -77,10 +83,11 @@ func report() -> String:
 	var vp := game.get_viewport()
 	var lines: Array = [
 		"Transport Tycoon benchmark (%s)" % Time.get_datetime_string_from_system(true),
-		"Vehicles: %d (%d trains, %d road vehicles) on a shared network of 9 rail loops pairs and road grids" % [game.world.vehicle_order.size(), trains, game.world.vehicle_order.size() - trains],
+		"Vehicles: %d (%d trains, %d road vehicles) on a shared network (9 cells, each with two rail loops and a road grid)" % [game.world.vehicle_order.size(), trains, game.world.vehicle_order.size() - trains],
 		"Measured %.0f s after %.0f s warm-up at 1x speed, %d frames" % [duration, WARMUP, n],
 		"Average %.1f FPS (%.2f ms), median %.2f ms, 99th percentile %.2f ms (1%% low %.1f FPS)" % [1000.0 / maxf(0.01, avg), avg, p50, p99, 1000.0 / maxf(0.01, p99)],
 		"Simulation %.2f ms per frame on average; %.0f vehicles drawn per frame on average" % [ssum / maxf(1, sim_ms.size()), float(drawn) / maxf(1, _drawn_n)],
+		"Simulation cost %.0f ms per game day: at most about %.1f game days per real second (1x = 0.5, 8x = 4)" % [_ms_per_day(ssum), 1000.0 / maxf(0.01, _ms_per_day(ssum))],
 		"Resolution %dx%d, quality %s, renderer %s, vsync %s" % [vp.get_visible_rect().size.x, vp.get_visible_rect().size.y, Settings.QUALITY_NAMES[Settings.quality],
 			ProjectSettings.get_setting("rendering/renderer/rendering_method"), "on" if DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED else "off"],
 		"GPU: %s (%s)" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()],

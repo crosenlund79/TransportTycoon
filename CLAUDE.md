@@ -7,10 +7,35 @@ other FrogBox Games projects or from TransportTycoonUnity.
 ## Layout
 
 - `project.godot`: engine config (Forward+ renderer, 1920x1080)
-- `main.tscn`: placeholder scene that only checks rendering; replace it when gameplay starts
+- `main.tscn` + `src/main.gd`: entry point (menu, game lifecycle, autosave, benchmark,
+  command-line automation; the options are listed at the top of `main.gd`)
+- `src/core`: constants and tables (`C`: cargo, vehicles, industries, costs), min-heap
+- `src/sim`: the simulation, plain `RefCounted` classes with no nodes, so it runs headless:
+  `World` (calendar, entities, finances), `MapData` (per-tile corner heights, rail/road
+  bitmasks), `Builder` (all construction and demolition, with plan_* previews), `RailNet`
+  (blocks, signals, reservations, A*), `RoadNet` (lanes, junctions), `Train`,
+  `RoadVehicle`, `Vehicle` (orders, loading, transfers), `CargoSystem` (industries,
+  towns, payment), `WorldGen`
+- `src/render`: Node3D views and procedural meshes (terrain chunks, infrastructure,
+  buildings, industries, MultiMesh vehicles); `shaders/`
+- `src/game`: `Game` (owns the World and views), camera rig, day/night, settings,
+  save slots, benchmark network and runner
+- `src/ui`: HUD, construction tool controller, windows, minimap, guide, menus
+- `src/audio`: audio manager; the WAVs in `assets/audio` come from `tools/gen_audio.py`
+- `tests/`: headless tests and acceptance scenarios (see below)
 - `export_presets.cfg`: the "Windows Desktop" preset (x86_64, PCK embedded in the exe)
-- `tools/capture.sh`: captures an engine-rendered screenshot (see below)
+- `tools/`: `capture.sh` (Movie Maker screenshot), `shot.sh` (in-game screenshot with
+  game arguments), `bench.sh` (rendered benchmark), `check.sh` (compile every script),
+  `gen_audio.py`
 - `.github/workflows/build-windows.yml`: CI export, then a smoke test on Windows
+
+## Time
+
+The simulation advances in game days. At 1x one day lasts 2 real seconds
+(`C.SECONDS_PER_DAY`); 2x/4x/8x divide that. Each frame advances at most 0.1 s of real
+time times the speed, split into steps of at most 1/24 day, so results do not depend
+on the frame rate. Pause stops the simulation; building, inspection and windows still
+work. The day/night cycle is cosmetic and lasts 7 real minutes regardless of speed.
 
 ## Environment setup (Linux container)
 
@@ -36,7 +61,37 @@ godot --headless --path . --import            # build the .godot/ import cache (
 godot --headless --path . --export-release "Windows Desktop" build/windows/TransportTycoon.exe
 godot --path . --headless --quit-after 60     # quick boot check, no rendering
 tools/capture.sh                              # screenshot -> captures/capture.png
+tools/check.sh                                # compile-check every script
 ```
+
+## Tests
+
+```bash
+godot --headless --path . --script res://tests/test_signals.gd   # block signals, passing loop, no collisions
+godot --headless --path . --script res://tests/test_road.gd      # road traffic, junction, level crossing
+godot --headless --path . --script res://tests/test_save.gd      # save, reload, continue safely
+godot --headless --path . --script res://tests/scenarios.gd      # acceptance scenarios 1,2,4,5,6,7,9
+godot --headless --path . --script res://tests/scenarios.gd -- --only=2
+godot --headless --path . --script res://tests/test_bench_sim.gd # simulation cost of the benchmark networks
+tools/bench.sh 1280x720 30 50 100 250 500                        # rendered benchmark reports
+```
+
+The UI test drives the real interface with synthesized input and needs a rendered
+window (the headless viewport is only 64x64):
+
+```bash
+printf '[display]\nwindow/size/viewport_width=1600\nwindow/size/viewport_height=900\n' > override.cfg
+xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver vulkan -- --seed=1950 --uitest
+rm override.cfg
+```
+
+Headless scripts hang instead of exiting on a script error: always use `timeout`, and
+read the error without a `grep` pipe. After adding a `class_name`, run `--import` once
+so the class is registered.
+
+`tests/make_demo_save.gd` builds a demo network into the manual save slot; then
+`tools/shot.sh captures/x.png 1600x900 --load=manual --cam=x,y,dist,yaw --open=vehicle:4`
+captures it.
 
 `build/`, `captures/`, `.godot/` and `override.cfg` are gitignored.
 

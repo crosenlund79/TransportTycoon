@@ -122,7 +122,7 @@ func refresh() -> void:
 	if not st.deliveries.is_empty():
 		t += "[b]Recent deliveries[/b]\n"
 		for d in st.deliveries.slice(0, 5):
-			t += "  %s  %s %s  %s\n" % [w.date_string(d.day), C.cargo_amount(d.cargo, d.amount), C.cargo_name(d.cargo).to_lower(), UI.money_bb(d.income)]
+			t += "  %s  %s%s  %s\n" % [w.date_string(d.day), C.cargo_amount(d.cargo, d.amount), "" if d.cargo == C.Cargo.PASSENGERS else " of " + C.cargo_name(d.cargo).to_lower(), UI.money_bb(d.income)]
 	info.text = t.strip_edges()
 
 static func _bar(f: float) -> String:

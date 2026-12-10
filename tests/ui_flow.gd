@@ -90,7 +90,7 @@ func capture(name: String) -> void:
 
 func find_button(root: Node, text: String) -> Button:
 	for c in root.get_children():
-		if c is Button and c.text == text and c.is_visible_in_tree() and not c.disabled:
+		if c is Button and (c.text == text or c.text.begins_with(text + " (")) and c.is_visible_in_tree() and not c.disabled:
 			return c
 		var r := find_button(c, text)
 		if r:
@@ -107,6 +107,9 @@ func press(root: Node, text: String) -> bool:
 
 func _run() -> void:
 	await frames(5)
+	if str(app.args.get("uitest")) == "2":
+		await _run_part2()
+		return
 	print("UI flow test on seed ", w.seed)
 	hud.guide.visible = true
 	var bl_pair := _town_pair()
@@ -279,3 +282,95 @@ func _empty_strip() -> Vector2i:
 					if straight:
 						return Vector2i(x, y)
 	return Vector2i(-1, -1)
+
+## Part 2, on the demo save (tests/make_demo_save.gd, then --load=manual --uitest=2):
+## consist editor, load modes, station catchment, send to depot, F3, pause-menu save/load.
+func _run_part2() -> void:
+	print("UI flow part 2 on a loaded game (%d vehicles)" % w.vehicle_order.size())
+	await key(KEY_F3)
+	check(hud.f3_on and hud.f3.visible, "F3 shows the performance overlay")
+	await frames(10)
+	print("  overlay: ", hud.f3.text.replace("\n", " | "))
+	# Rail depot of the coal line: build a consist in the depot window.
+	var rail_depot := -1
+	for d in w.depots.values():
+		if d.kind == "rail":
+			rail_depot = d.id
+			break
+	var dep: Dictionary = w.depots[rail_depot]
+	await look(Vector2i(dep.x, dep.y), 16.0)
+	await click_tile(Vector2i(dep.x, dep.y))
+	var dw = hud.windows.get("dep%d" % rail_depot)
+	check(dw != null, "clicking a train depot opens the consist editor")
+	var n0 := w.vehicle_order.size()
+	while w.borrow():
+		pass
+	if dw:
+		await press(dw, C.VEHICLES["loco_diesel"].name)
+		for i in 3:
+			await press(dw, C.VEHICLES["wagon_coal"].name)
+		await press(dw, C.VEHICLES["wagon_ore"].name)
+		check(dw.draft.size() == 5, "consist editor drafts 1 locomotive + 4 wagons")
+		await capture("ui_consist_editor")
+		await press(dw, "Buy train")
+	check(w.vehicle_order.size() == n0 + 1 and w.vehicle_order.back().is_train, "Buy train purchases the drafted train")
+	var t: Train = w.vehicle_order.back()
+	var vw = hud.windows.get("veh%d" % t.id)
+	if vw:
+		var ids: Array = []
+		for o in w.vehicles[4].orders:
+			ids.append(o.id)
+		for sid in ids:
+			vw.add_opt.select(vw.add_opt.get_item_index(sid))
+			await press(vw, "Add stop")
+		await frames(3)
+		var mode_opt: OptionButton = null
+		for row in vw.orders_box.get_children():
+			for c in row.get_children():
+				if c is OptionButton and mode_opt == null:
+					mode_opt = c
+		if mode_opt:
+			mode_opt.select(Vehicle.Mode.FULL)
+			mode_opt.item_selected.emit(Vehicle.Mode.FULL)
+		check(t.orders.size() == 2 and t.orders[0].mode == Vehicle.Mode.FULL, "route editor: two stops, first set to full load")
+		await press(vw, "Start")
+		check(not t.stopped, "the new train starts")
+		await frames(3)
+		await capture("ui_train_window")
+	while not hud.windows.is_empty():
+		await key(KEY_ESCAPE)
+	# Station window with catchment overlay.
+	var st: Station = w.stations.values()[0]
+	hud.open_station(st)
+	await frames(3)
+	var sw = hud.windows.get("st%d" % st.id)
+	await press(sw, "Show catchment")
+	check(sw.show_catch, "station window toggles the catchment overlay")
+	await look(Vector2i(st.x, st.y), 24.0)
+	await capture("ui_station_catchment")
+	while not hud.windows.is_empty():
+		await key(KEY_ESCAPE)
+	# Send a running train to the depot.
+	var t1: Vehicle = w.vehicles[4]
+	hud.open_vehicle(t1)
+	await frames(2)
+	await press(hud.windows["veh4"], "Go to depot")
+	check(t1.send_to_depot, "Go to depot sets the vehicle heading for a depot")
+	while not hud.windows.is_empty():
+		await key(KEY_ESCAPE)
+	# Pause menu: save, then load.
+	await key(KEY_ESCAPE)
+	check(app.pause.visible and game.speed_idx == 0, "Esc with no windows opens the pause menu and pauses")
+	var m0 := FileAccess.get_modified_time(SaveGame.MANUAL)
+	var date := w.date_string()
+	var nsaved := w.vehicle_order.size()
+	await get_tree().create_timer(1.1).timeout
+	await press(app.pause, "Save game")
+	check(FileAccess.get_modified_time(SaveGame.MANUAL) > m0, "Save game writes the manual slot")
+	await capture("ui_pause_menu")
+	var old_world := w
+	await press(app.pause, "Load saved game")
+	await frames(5)
+	check(app.game.world != old_world and app.game.world.date_string() == date and app.game.world.vehicle_order.size() == nsaved, "Load saved game restores the saved state (%s, %d vehicles)" % [app.game.world.date_string(), app.game.world.vehicle_order.size()])
+	print("UI FLOW 2: %s (%d failures)" % ["PASS" if fails.is_empty() else "FAIL", fails.size()])
+	get_tree().quit(0 if fails.is_empty() else 1)

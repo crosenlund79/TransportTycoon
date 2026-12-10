@@ -90,7 +90,7 @@ func _build_train_shop() -> void:
 		var d2: Dictionary = C.VEHICLES[m]
 		var b := UI.button(d2.name, _add_unit.bind(m), "%s\n%s, carries %d %s of %s" % [d2.name, C.money(d2.price), d2.capacity,
 			C.CARGO[d2.cargo].unit, C.cargo_name(d2.cargo).to_lower()])
-		b.add_theme_color_override("font_color", C.CARGO[d2.cargo].color.lightened(0.35))
+		b.add_theme_color_override("font_color", C.CARGO[d2.cargo].color.lightened(0.5))
 		wr.add_child(b)
 	draft_box = UI.hbox(3)
 	var sc := ScrollContainer.new()

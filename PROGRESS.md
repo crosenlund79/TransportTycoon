@@ -2,19 +2,25 @@
 
 Development started 2026-12-10 01:37 UTC on branch `Prototype001`.
 
-## Completed phases
-1. Simulation core: map storage (per-tile corner heights), track geometry, road lane geometry,
-   world root with calendar, company finances, stations/industries/towns, cargo system.
-2. Procedural world generation (seeded): terrain, river, woodland, 4 towns with streets,
-   roads between towns (auto-bridging), 10 industries placed by distance rules.
-3. Construction system (A* route planning for rail/road with 45-degree curves, auto bridges,
-   limited levelling), stations, stops, depots, signals, demolition, maintenance.
-4. Rendering: chunked terrain with foundations, water, trees, town buildings, industries with
-   smoke, track/roads/stations/depots/bridges/signal posts, camera rig, day/night cycle.
+## Done
+1. Simulation core: map, track and road geometry, calendar, finances, stations,
+   industries, towns, cargo packets with origin and transfer credit.
+2. Seeded world generation: terrain, river, woodland, 4 towns with streets and roads
+   between them, 10 industries placed by distance rules.
+3. Construction: road, rail (45° curves, junctions), bridges, stations, stops, depots,
+   signals, demolition; previews with cost and validity; limited auto-levelling.
+4. Rendering: chunked terrain, water, trees, buildings, industries with smoke,
+   infrastructure, MultiMesh vehicles, day/night with lamps and headlights.
+5. Vehicles: trains with block signalling and reservations, road vehicles with lanes,
+   junction rules and level crossings; orders, load modes, transfers, depots.
+6. UI: HUD, toolbar, windows (vehicle, depot/consist editor, station, industry, town,
+   lists, finances, messages), minimap, guide, main/pause menus, settings.
+7. Save/load (manual + autosave), procedural audio, benchmark, tests and scenarios.
 
-## In progress
-- Vehicles (trains, road vehicles), rail blocks/signals, road traffic.
+## Bugs found and fixed by the tests
+- Drag-built road/rail/bridge/demolish committed nothing (UI test).
+- Depots could sit at a different height from the track or road they face (scenario 5).
+- Rail plans could pass through a depot's closed back wall (scenario 6).
 
 ## Remaining
-- UI (menus, toolbar, windows, minimap, notifications), save/load, audio, effects,
-  benchmark, acceptance tests, visual refinement, CI build, final report.
+- Visual refinement, final benchmark numbers, final report.
