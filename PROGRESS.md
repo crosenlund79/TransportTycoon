@@ -22,5 +22,15 @@ Development started 2026-12-10 01:37 UTC on branch `Prototype001`.
 - Depots could sit at a different height from the track or road they face (scenario 5).
 - Rail plans could pass through a depot's closed back wall (scenario 6).
 
-## Remaining
-- Visual refinement, final benchmark numbers, final report.
+8. Visual pass with rendered screenshots (`docs/screenshots/`), final benchmark runs,
+   CI build of the branch (run 48464855847: export and Windows smoke test passed).
+
+Finished 2026-12-10 03:31 UTC.
+
+## Known limitations
+- Rendered FPS could only be measured under software Vulkan in the container
+  (capped at 7.5 FPS); run the in-game benchmark on real hardware for FPS figures.
+- At 500 vehicles the simulation costs about 270 ms per game day, so 8x cannot be
+  sustained there; 1x and 2x can.
+- Headlights are faint at night; audio was not heard (dummy audio driver here).
+- Path signals are not implemented (out of scope).
