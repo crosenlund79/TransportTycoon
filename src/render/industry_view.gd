@@ -245,7 +245,7 @@ func _factory(mb: MB) -> void:
 		mb.box(T(0.5 + k * 0.42, 0.22, 2.805), Vector3(0.22, 0.18, 0.01), Color(0.95, 0.8, 0.5), 1.0)
 	# Office block
 	mb.box(T(3.4, 0.03, 0.8), Vector3(0.9, 0.8, 0.8), Color(0.82, 0.78, 0.70))
-	BuildingMesher._windows(mb, T(3.4, 0.03, 0.8), 0.45, 0.4, 0.0, 3, 0.25, 2, false)
+	BuildingMesher._facades(mb, T(3.4, 0.03, 0.8), 0.45, 0.4, 0.0, 3, 0.25, 0.2, 0.1, 0.12, false)
 	# Water tower
 	mb.cyl(T(0.5, 0.03, 0.5), 0.04, 0.9, 5, Color(0.4, 0.4, 0.42))
 	mb.cyl(T(0.5, 0.9, 0.5), 0.22, 0.3, 10, Color(0.7, 0.72, 0.75), 0.0, 0.22)
@@ -267,7 +267,7 @@ func _power(mb: MB) -> void:
 	# Boiler house
 	mb.box(T(2.6, 0.03, 1.4), Vector3(1.2, 1.0, 1.4), Color(0.66, 0.60, 0.55))
 	mb.box(T(2.6, 1.03, 1.4), Vector3(1.25, 0.05, 1.45), Color(0.45, 0.45, 0.45))
-	BuildingMesher._windows(mb, T(2.6, 0.03, 1.4), 0.6, 0.7, 0.0, 3, 0.3, 3, false)
+	BuildingMesher._facades(mb, T(2.6, 0.03, 1.4), 0.6, 0.7, 0.0, 3, 0.3, 0.2, 0.1, 0.14, false)
 	mb.cyl(T(3.5, 0.03, 0.6), 0.14, 3.0, 12, Color(0.65, 0.62, 0.6), 0.0, 0.1)
 	for k in 3:
 		mb.cyl(T(3.5, 0.6 + k * 0.9, 0.6), 0.145, 0.08, 12, Color(0.85, 0.2, 0.15) if k % 2 == 0 else Color(0.95, 0.95, 0.95))

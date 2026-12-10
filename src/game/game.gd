@@ -42,5 +42,7 @@ func _process(dt: float) -> void:
 		daynight.advance(dt if spd > 0 else 0.0)
 		if vview:
 			vview.night = daynight.night_amount
+		if rig:
+			daynight.set_view_distance(rig.dist)
 	_wind += dt
 	RenderingServer.global_shader_parameter_set("wind_time", _wind)

@@ -143,6 +143,30 @@ func hcyl(xf: Transform3D, r: float, length: float, sides: int, col: Color, flag
 		var a1 := TAU * (i + 1) / sides
 		tri(rot * Vector3(cos(a0) * r, 0, sin(a0) * r), ctr, rot * Vector3(cos(a1) * r, 0, sin(a1) * r), col.darkened(0.1), flag, rot.basis * Vector3.DOWN)
 
+const _ICO_F := [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+	[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
+
+## Lumpy low-poly ball (displaced icosahedron), centred at xf.origin, with
+## faces shaded lighter on top and darker below (baked ambient light).
+func blob(xf: Transform3D, size: Vector3, col: Color, flag: float = 0.0, seed_v: int = 0, shade := 0.45, lumpy := 0.28) -> void:
+	var t := (1.0 + sqrt(5.0)) * 0.5
+	var raw := [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t),
+		Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
+	var pts := []
+	for k in 12:
+		var h := float(((seed_v * 7919 + k * 104729) * 2654435761) & 0xFFFF) / 65535.0
+		var d: Vector3 = (raw[k] as Vector3).normalized() * (1.0 + (h - 0.5) * lumpy)
+		pts.append(xf * Vector3(d.x * size.x, d.y * size.y, d.z * size.z))
+	var ctr := xf.origin
+	for f in _ICO_F:
+		var a: Vector3 = pts[f[0]]
+		var b: Vector3 = pts[f[1]]
+		var c2: Vector3 = pts[f[2]]
+		var mid := (a + b + c2) / 3.0
+		var ny := clampf((mid - ctr).normalized().y, -1.0, 1.0)
+		var k2 := 1.0 - shade * 0.5 + shade * 0.5 * ny
+		tri(a, b, c2, Color(col.r * k2, col.g * k2, col.b * k2), flag, mid - ctr)
+
 func commit(mesh: ArrayMesh = null) -> ArrayMesh:
 	if mesh == null:
 		mesh = ArrayMesh.new()
