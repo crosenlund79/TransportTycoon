@@ -73,11 +73,17 @@ func is_junction(t: int) -> bool:
 # Geometry
 # =============================================================================
 
+static var _len_cache := PackedFloat32Array()
+
 func move_length(m: int) -> float:
 	if mv_bridge(m):
 		var b: Dictionary = map.bridges[map.bridge_over[mv_tile(m)]]
 		return float(b.n)
-	return RoadGeo.path_length(RoadGeo.path(mv_in(m), mv_out(m)))
+	if _len_cache.is_empty():
+		_len_cache.resize(16)
+		for k in 16:
+			_len_cache[k] = RoadGeo.path_length(RoadGeo.path(k >> 2, k & 3))
+	return _len_cache[m & 15]
 
 ## World position at distance s along movement m.
 func point(m: int, s: float) -> Vector3:

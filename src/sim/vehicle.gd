@@ -65,11 +65,26 @@ func running_cost() -> float:
 		r += C.VEHICLES[u.m].running
 	return r
 
+var _vmax := -1.0
+var _status_key := -999
+
 func max_speed() -> float:
-	var s := 99.0
-	for u in units:
-		s = minf(s, C.VEHICLES[u.m].speed)
-	return s
+	if _vmax < 0.0:
+		_vmax = 99.0
+		for u in units:
+			_vmax = minf(_vmax, C.VEHICLES[u.m].speed)
+	return _vmax
+
+## Set the "heading for" status only when the target changes (cheap per tick).
+func set_heading_status() -> void:
+	var k := -2 if send_to_depot else cur
+	if k == _status_key and status.begins_with("Heading"):
+		return
+	_status_key = k
+	if send_to_depot:
+		status = "Heading for depot"
+	elif not orders.is_empty():
+		status = "Heading for %s" % order_target_name(current_order())
 
 func on_removed() -> void:
 	pass
@@ -83,6 +98,8 @@ func income_category() -> int:
 # --- Periodic -----------------------------------------------------------------
 func daily() -> void:
 	age_days += 1
+	if not in_depot:
+		age_packets(1.0)
 	if not (in_depot and stopped):
 		var c := running_cost() / 365.0
 		world.company.spend(C.Fin.RUNNING, c)
@@ -244,6 +261,8 @@ func begin_station_stop(st: Station) -> void:
 			else:
 				keep.append(pk)
 		u.pk = keep
+	if moved > 0:
+		cargo_changed()
 	if income > 0.0:
 		world.company.earn(income_category(), income)
 		last_income = income
@@ -306,6 +325,7 @@ func station_tick(dt: float) -> bool:
 			if _available(st, u.c) > 0:
 				avail_left = true
 	if loaded_any:
+		cargo_changed()
 		status = "Loading at %s" % st.name
 		if randf() < 0.02:
 			world.vehicle_sound.emit(self, "load")
@@ -362,6 +382,9 @@ func _merge_into(u: Dictionary, part: Dictionary) -> void:
 			q.a = tot
 			return
 	u.pk.append(part)
+
+func cargo_changed() -> void:
+	pass
 
 func finish_station_stop() -> void:
 	var st: Station = world.stations.get(cur_station)

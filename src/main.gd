@@ -9,8 +9,14 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var seed_value := int(args.get("seed", "1950"))
-	var w := World.new()
-	WorldGen.generate(w, seed_value)
+	var w: World
+	if args.has("bench"):
+		w = Benchmark.build(int(args.bench))
+	else:
+		w = World.new()
+		WorldGen.generate(w, seed_value)
+	if args.has("presim"):
+		w.advance(float(args.presim))
 	game = Game.new()
 	add_child(game)
 	game.start(w)
@@ -21,6 +27,8 @@ func _ready() -> void:
 		var c: PackedStringArray = args.cam.split(",")
 		game.rig._t_yaw = deg_to_rad(float(c[3])) if c.size() > 3 else game.rig._t_yaw
 		game.rig.look_at_tile(float(c[0]), float(c[1]), float(c[2]), true)
+	if args.has("speed"):
+		game.set_speed(int(args.speed))
 	if args.has("capture"):
 		_capture(args.capture, int(args.get("frames", "20")))
 

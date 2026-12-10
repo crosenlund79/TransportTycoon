@@ -60,6 +60,8 @@ func set_consist(models: Array) -> void:
 	recalc()
 
 func recalc() -> void:
+	_vmax = -1.0
+	_accel = -1.0
 	length = 0.0
 	for u in units:
 		length += C.VEHICLES[u.m].length + GAP
@@ -84,14 +86,16 @@ func total_mass() -> float:
 		m += d.mass + cargo_amount(u) * d.get("unit_mass", 0.0)
 	return m
 
-func max_speed() -> float:
-	var s := 99.0
-	for u in units:
-		s = minf(s, C.VEHICLES[u.m].speed)
-	return s
+var _accel := -1.0
+var _grade := 0
 
 func accel() -> float:
-	return clampf(2.4 * total_power() / maxf(1.0, total_mass()), 0.4, 12.0)
+	if _accel < 0.0:
+		_accel = clampf(2.4 * total_power() / maxf(1.0, total_mass()), 0.4, 12.0)
+	return _accel
+
+func cargo_changed() -> void:
+	_accel = -1.0
 
 func lead_model() -> String:
 	for u in units:
@@ -115,6 +119,8 @@ func _push_seg(s: Vector2i) -> void:
 	seg_a.append(pts[0])
 	seg_b.append(pts[1])
 	world.rail.occupy(s.x, id)
+	var lv := Track.state_levels(world.map, s.x, s.y)
+	_grade = signi(lv.y - lv.x)
 
 func _pop_tail() -> void:
 	world.rail.release(segs[0].x, id)
@@ -203,7 +209,6 @@ func update(dt: float) -> void:
 	if in_depot:
 		_depot_tick(dt)
 		return
-	age_packets(dt)
 	if loading:
 		speed = 0.0
 		if station_tick(dt):
@@ -227,14 +232,10 @@ func update(dt: float) -> void:
 	look_timer -= dt
 	if look_timer <= 0.0:
 		_lookahead()
-	var vmax := max_speed()
-	var hs: Vector2i = head_state()
-	var lv := Track.state_levels(world.map, hs.x, hs.y)
 	var a := accel()
-	if lv.y > lv.x:
+	if _grade > 0:
 		a -= 1.6
-		vmax *= clampf(0.55 + 0.45 * accel() / 4.0, 0.55, 1.0)
-	elif lv.y < lv.x:
+	elif _grade < 0:
 		a += 0.8
 	_move(dt, a)
 	if speed < 0.01 and not loading:
@@ -242,16 +243,14 @@ func update(dt: float) -> void:
 	else:
 		wait_days = 0.0
 		stuck_noted = false
-		var o := current_order()
-		if send_to_depot:
-			status = "Heading for depot"
-		elif not o.is_empty():
-			status = "Heading for %s" % order_target_name(o)
-		if speed > vmax * 0.85 and randf() < 0.002:
+		set_heading_status()
+		if speed > max_speed() * 0.85 and randf() < 0.0005:
 			world.vehicle_sound.emit(self, "horn")
 
 func _move(dt: float, a: float) -> void:
 	var vmax := max_speed()
+	if _grade > 0:
+		vmax *= clampf(0.55 + 0.45 * accel() / 4.0, 0.55, 1.0)
 	var avail := maxf(0.0, auth - head)
 	var vlim := sqrt(2.0 * BRAKE * avail)
 	var target := minf(vmax, vlim)
@@ -374,6 +373,19 @@ func _route_goal_is_end() -> bool:
 ## When blocked, look for a free alternative (other loop track or platform).
 func _try_alternative() -> void:
 	var hs: Vector2i = head_state()
+	# Only worth it if a switch lies ahead before the blocking point.
+	var has_choice: bool = world.rail.branch.has(hs.x * 2 + hs.y)
+	if not has_choice:
+		var dist := head_end() - head
+		for s0 in route:
+			if dist > 8.0:
+				break
+			if world.rail.branch.has(s0.x * 2 + s0.y):
+				has_choice = true
+				break
+			dist += Track.piece_length(world.map, s0.x)
+	if not has_choice:
+		return
 	var alt := world.rail.find_path(hs.x, hs.y, route_goal, id)
 	if alt.is_empty() or _same_prefix(alt, route):
 		return
@@ -623,6 +635,18 @@ func _depot_tick(dt: float) -> void:
 	route_rev = -1
 	_plan(false)
 	world.vehicle_sound.emit(self, "horn")
+
+## Put the train directly on the line with its head on the last of `states`
+## (used by the benchmark). The states must cover the train length.
+func place_on(states: Array) -> void:
+	in_depot = false
+	segs.clear()
+	seg_start.clear(); seg_len.clear(); seg_a.clear(); seg_b.clear()
+	for st in states:
+		_push_seg(st)
+	head = head_end() - 0.01
+	speed = 0.0
+	route_rev = -1
 
 func start_from_depot() -> void:
 	stopped = false

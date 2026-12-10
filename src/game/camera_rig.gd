@@ -155,7 +155,9 @@ func pick_ground(screen: Vector2):
 	var o := cam.project_ray_origin(screen)
 	var d := cam.project_ray_normal(screen)
 	var t := 0.0
-	var step := 0.25
+	if d.y < -0.01:
+		t = maxf(0.0, (o.y - 7.0) / -d.y)
+	var step := 0.2
 	var prev_above := true
 	var p := o
 	for i in 2000:

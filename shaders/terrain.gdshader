@@ -30,8 +30,9 @@ void fragment() {
 	col = mix(vec3(0.17, 0.12, 0.08) * (0.8 + n * 0.3), col, smoothstep(0.35, 0.7, up));
 	if (highlight_on) {
 		vec2 uv = (floor(v_wpos.xz) + 0.5) / map_size;
-		float h = texture(highlight, uv).r;
-		col = mix(col, vec3(0.35, 0.75, 1.0), h * 0.45);
+		vec4 h = texture(highlight, uv);
+		col = mix(col, h.rgb, h.a);
+		EMISSION = h.rgb * h.a * 0.35 * night;
 	}
 	if (show_grid) {
 		vec2 g = abs(fract(v_wpos.xz) - 0.5);

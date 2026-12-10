@@ -11,6 +11,7 @@ const DECEL := 7.0
 const GAP := 0.07
 const STOP_AT := 0.86        # front position of the loading bay on a stop tile
 const MIN_LOAD_POS := 0.28
+const EMPTY: Array = []
 
 var m := -1                  # current movement
 var s := 0.0
@@ -132,7 +133,6 @@ func update(dt: float) -> void:
 	if in_depot:
 		_depot_tick(dt)
 		return
-	age_packets(dt)
 	if loading:
 		speed = 0.0
 		if station_tick(dt):
@@ -185,10 +185,8 @@ func update(dt: float) -> void:
 		stuck_noted = false
 		if stopped:
 			status = "Stopping"
-		elif send_to_depot:
-			status = "Heading for depot"
-		elif not current_order().is_empty():
-			status = "Heading for %s" % order_target_name(current_order())
+		else:
+			set_heading_status()
 
 func _move_factor(mm: int) -> float:
 	if mm < 0 or RoadNet.mv_bridge(mm):
@@ -201,10 +199,19 @@ func _move_factor(mm: int) -> float:
 		return 0.6
 	return 1.0
 
+var _goal_cache_m := -1
+var _goal_cache_rev := -1
+var _goal_cache := false
+var _goal_ver := 0
+
 func _on_goal_tile() -> bool:
 	if goal.is_empty() or RoadNet.mv_bridge(m):
 		return false
-	return world.roads.is_goal(RoadNet.mv_tile(m), RoadNet.mv_in(m), goal)
+	if _goal_cache_m != m or _goal_cache_rev != _goal_ver:
+		_goal_cache_m = m
+		_goal_cache_rev = _goal_ver
+		_goal_cache = world.roads.is_goal(RoadNet.mv_tile(m), RoadNet.mv_in(m), goal)
+	return _goal_cache
 
 ## Furthest front position allowed this tick.
 func _limit() -> float:
@@ -220,7 +227,7 @@ func _limit() -> float:
 		wait_kind = "goal"
 	# Vehicles ahead on the current movement.
 	var k0 := roads.occ_key(m)
-	for o in roads.on_tile.get(k0, []):
+	for o in roads.on_tile.get(k0, EMPTY):
 		if o == self or o.in_depot:
 			continue
 		if roads.occ_key(o.m) == k0 and o.s > s and _same_lane(o.m, m, o.s):
@@ -239,7 +246,7 @@ func _limit() -> float:
 	for i in mini(2, route.size()):
 		var nm: int = route[i]
 		var k := roads.occ_key(nm)
-		for o in roads.on_tile.get(k, []):
+		for o in roads.on_tile.get(k, EMPTY):
 			if o == self or o.in_depot:
 				continue
 			if roads.occ_key(o.m) == k and _same_lane(o.m, nm, o.s):
@@ -277,7 +284,7 @@ func _may_enter(nm: int) -> bool:
 	if junction_wait > 5.0:
 		return true    # last-resort deadlock breaker
 	var code := nm & 15
-	for o in roads.on_tile.get(t, []):
+	for o in roads.on_tile.get(t, EMPTY):
 		if o == self or o.in_depot:
 			continue
 		var om: int = o.move_on(t)
@@ -291,7 +298,7 @@ func _may_enter(nm: int) -> bool:
 	if route.size() >= 2:
 		var after: int = route[1]
 		var ka := roads.occ_key(after)
-		for o2 in roads.on_tile.get(ka, []):
+		for o2 in roads.on_tile.get(ka, EMPTY):
 			if o2 == self or o2.in_depot:
 				continue
 			if roads.occ_key(o2.m) == ka and _same_lane(o2.m, after, o2.s) and o2.s - o2.length < length + GAP:
@@ -356,6 +363,7 @@ func _plan() -> void:
 	route_rev = world.road_rev
 	plan_timer = 1.0
 	goal = _goal_for_order()
+	_goal_ver += 1
 	if goal.is_empty():
 		route = []
 		warning = "No orders"
@@ -440,6 +448,16 @@ func _depot_tick(dt: float) -> void:
 	_register(m)
 	_plan()
 	world.vehicle_sound.emit(self, "start")
+
+## Put the vehicle directly on the road (benchmark).
+func place(mm: int, pos: float) -> void:
+	in_depot = false
+	m = mm
+	plen = world.roads.move_length(m)
+	s = clampf(pos, length, plen)
+	pm = -1
+	_register(m)
+	route_rev = -1
 
 func on_removed() -> void:
 	_unregister_all()

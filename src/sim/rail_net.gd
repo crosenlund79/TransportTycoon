@@ -10,6 +10,8 @@ var piece_block := {}        # piece key -> block id
 var block_trains := {}       # block id -> {train_id: piece_count}
 var block_res := {}          # block id -> train id
 var piece_occ := {}          # piece key -> {train_id: true}
+var tile_occ := {}           # tile index -> number of occupied piece entries
+var branch := {}             # state (key*2+dir) -> true where more than one way leads on
 var crossing_res := {}       # tile index -> train id
 var _path_cache := {}
 var _cache_rev := -1
@@ -73,6 +75,12 @@ func _neighbours_across(key: int, dir: int, out: Array) -> void:
 
 func _compute_blocks() -> void:
 	piece_block.clear()
+	branch.clear()
+	for k in _all_pieces():
+		for d in 2:
+			Track.successors(map, k, d, _succ)
+			if _succ.size() > 1:
+				branch[k * 2 + d] = true
 	var next_block := 1
 	var nb: Array = []
 	for start in _all_pieces():
@@ -109,12 +117,22 @@ func _block_add(b: int, tid: int, n: int) -> void:
 
 func occupy(key: int, tid: int) -> void:
 	var d: Dictionary = piece_occ.get(key, {})
+	if not d.has(tid):
+		var t := key >> 3
+		tile_occ[t] = tile_occ.get(t, 0) + 1
 	d[tid] = true
 	piece_occ[key] = d
 	_block_add(piece_block.get(key, -1), tid, 1)
 
 func release(key: int, tid: int) -> void:
 	var d: Dictionary = piece_occ.get(key, {})
+	if d.has(tid):
+		var t := key >> 3
+		var c: int = tile_occ.get(t, 0) - 1
+		if c <= 0:
+			tile_occ.erase(t)
+		else:
+			tile_occ[t] = c
 	d.erase(tid)
 	if d.is_empty():
 		piece_occ.erase(key)
@@ -171,6 +189,8 @@ static func _parallel(p: int, q: int) -> bool:
 
 ## -1 if the piece and every conflicting piece on its tile are free of other trains.
 func piece_conflict(key: int, tid: int) -> int:
+	if not tile_occ.has(key >> 3):
+		return -1
 	var p := key & 7
 	if p >= 6:
 		return piece_free_for(key, tid)
@@ -242,14 +262,20 @@ func signal_state(key: int, bit: int) -> bool:
 ## Rebuild per-piece occupancy from trains (after loading a save).
 func rebuild_occupancy() -> void:
 	piece_occ.clear()
+	tile_occ.clear()
 	crossing_res.clear()
 	for v in world.vehicle_order:
 		if v.is_train and not v.in_depot:
 			for s in v.segs:
-				var d: Dictionary = piece_occ.get(s.x, {})
-				d[v.id] = true
-				piece_occ[s.x] = d
+				occupy_raw(s.x, v.id)
 	topology_changed()
+
+func occupy_raw(key: int, tid: int) -> void:
+	var d: Dictionary = piece_occ.get(key, {})
+	if not d.has(tid):
+		tile_occ[key >> 3] = tile_occ.get(key >> 3, 0) + 1
+	d[tid] = true
+	piece_occ[key] = d
 
 func edge_occupied(t: Vector2i, _e: int) -> bool:
 	var i := map.idx(t.x, t.y)
