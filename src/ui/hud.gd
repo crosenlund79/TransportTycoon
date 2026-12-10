@@ -108,7 +108,6 @@ func _build_top_bar() -> void:
 	top_bar = bar
 	bar.name = "TopBar"
 	bar.add_theme_stylebox_override("panel", _bar_style())
-	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(bar)
 	var h := UI.hbox(10)

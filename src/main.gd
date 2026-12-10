@@ -11,6 +11,7 @@ extends Node
 ##   --presim=DAYS       simulate DAYS before showing the world
 ##   --speed=0..4        initial game speed
 ##   --cam=x,y,dist[,yaw]  --tod=0..1  --capture=out.png --frames=N  --nohud  --menu
+##   --open=vehicle:ID,station:ID,industry:I,town:I,depot:ID,finances,vlist,slist,news  --follow=ID
 
 var game: Game
 var hud: HUD
@@ -61,6 +62,24 @@ func _apply_automation() -> void:
 		game.rig.look_at_tile(float(c[0]), float(c[1]), float(c[2]), true)
 	if args.has("speed"):
 		game.set_speed(int(args.speed))
+	if args.has("open") and hud:
+		for spec in args.open.split(","):
+			var kv: PackedStringArray = spec.split(":")
+			match kv[0]:
+				"vehicle": hud.open_vehicle(game.world.vehicles[int(kv[1])])
+				"station": hud.open_station(game.world.stations[int(kv[1])])
+				"industry": hud.open_industry(game.world.industries[int(kv[1])])
+				"town": hud.open_town(game.world.towns[int(kv[1])])
+				"depot": hud.open_depot(int(kv[1]))
+				"finances": hud.open_finances()
+				"vlist": hud.open_vehicle_list()
+				"slist": hud.open_station_list()
+				"news": hud.open_news()
+				"guide": hud.guide.visible = true
+	if args.has("uitest") and hud:
+		add_child(load("res://tests/ui_flow.gd").new())
+	if args.has("follow"):
+		game.rig.set_follow(game.world.vehicles[int(args.follow)])
 	if args.has("capture"):
 		_capture(args.capture, int(args.get("frames", "20")))
 

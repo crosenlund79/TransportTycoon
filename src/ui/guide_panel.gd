@@ -21,7 +21,7 @@ const STEPS := [
 	["Road depot", "Build a [b]Road vehicle depot[/b] (4) next to a road. [R] turns the door; it must face a road."],
 	["Buy a bus", "Click the depot to open it and buy a [b]Bus[/b]."],
 	["Give it a route", "In the bus window, add both stops to the route with [b]Add stop[/b], then press [b]Start[/b]."],
-	["Waiting for the first fare", "The bus collects passengers and is paid when it delivers them. Longer and faster trips pay more. Speed up time with the buttons at the top or the . key."],
+	["Waiting for the first fare", "The bus collects passengers and is paid when it delivers them. Longer and faster trips pay more. Speed up time with the buttons at the top or the period (.) key."],
 	["Next steps", "Well done. Try freight next: trucks or a train from a [b]Coal Mine[/b] to the [b]Power Station[/b]. Open an industry to see what it produces and accepts. Use signals on busy rail lines and check [b]Finances[/b] (F) for profit."],
 ]
 

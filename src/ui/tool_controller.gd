@@ -136,8 +136,10 @@ func _press(_mb: InputEventMouseButton) -> bool:
 func _release() -> bool:
 	if not dragging:
 		return tool != "inspect"
+	_commit()          # uses the drag plan, so the drag ends afterwards
 	dragging = false
-	_commit()
+	plan_key = ""
+	_update_preview()
 	return true
 
 # =============================================================================

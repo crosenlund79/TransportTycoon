@@ -35,6 +35,7 @@ func setup(w: World) -> void:
 	water_inst.material_override = water_mat
 	water_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water_inst)
+	_add_surroundings(w.map)
 	industry_root = Node3D.new()
 	add_child(industry_root)
 	for ind in w.industries:
@@ -43,6 +44,37 @@ func setup(w: World) -> void:
 		iv.setup(w, ind, obj_mat)
 		industry_views[ind.id] = iv
 	w.tiles_changed.connect(_on_tiles_changed)
+
+## Low land outside the playable map so the world does not end in the sky.
+func _add_surroundings(map: MapData) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col := Color(0.36, 0.52, 0.28)
+	var y := -0.25
+	var W := float(map.w)
+	var H := float(map.h)
+	var R := 260.0
+	# Four slabs around the map, each a quad sloping down from the map edge.
+	var quads := [
+		[Vector3(-R, y - 2.0, -R), Vector3(W + R, y - 2.0, -R), Vector3(W, y, 0), Vector3(0, y, 0)],
+		[Vector3(0, y, H), Vector3(W, y, H), Vector3(W + R, y - 2.0, H + R), Vector3(-R, y - 2.0, H + R)],
+		[Vector3(-R, y - 2.0, -R), Vector3(0, y, 0), Vector3(0, y, H), Vector3(-R, y - 2.0, H + R)],
+		[Vector3(W, y, 0), Vector3(W + R, y - 2.0, -R), Vector3(W + R, y - 2.0, H + R), Vector3(W, y, H)],
+	]
+	for q in quads:
+		for idx in [0, 1, 2, 0, 2, 3]:
+			st.set_color(col)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[idx])
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 1.0
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 func _on_tiles_changed(r: Rect2i) -> void:
 	var x0 := maxi(0, r.position.x - 1) / C.CHUNK

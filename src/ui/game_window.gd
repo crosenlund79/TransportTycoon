@@ -16,7 +16,7 @@ var refresh_interval := 0.3
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_theme_stylebox_override("panel", UI.panel_style(UI.BG, 8))
+	add_theme_stylebox_override("panel", UI.panel_style(Color(UI.BG, 0.985), 8))
 	var outer := UI.vbox(6)
 	add_child(outer)
 	var bar := UI.hbox(6)
@@ -61,6 +61,13 @@ func _process(dt: float) -> void:
 	if _refresh_t <= 0.0 and is_visible_in_tree():
 		_refresh_t = refresh_interval
 		refresh()
+		_fit.call_deferred()
+
+## Shrink to the content (fit-content labels can report a tall size before their width is known).
+func _fit() -> void:
+	var m := get_combined_minimum_size()
+	if absf(size.y - m.y) > 1.0 or absf(size.x - m.x) > 1.0:
+		reset_size()
 
 func refresh() -> void:
 	pass

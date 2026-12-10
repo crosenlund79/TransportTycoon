@@ -148,7 +148,7 @@ static func _station_tile(mb: MB, world: World, x: int, y: int, i: int) -> void:
 	var base := map.corner(x, y, 0) * C.H_STEP
 	var st: Station = world.stations.get(map.occ_id(i))
 	var hue := fposmod(float(st.id if st else 0) * 0.137, 1.0)
-	var roof := Color.from_hsv(hue, 0.45, 0.62)
+	var roof := Color(0.36, 0.38, 0.42).lerp(Color.from_hsv(hue, 0.55, 0.55), 0.35)
 	var along_x := axis == 1
 	var basis := Basis(Vector3.UP, PI * 0.5) if along_x else Basis()
 	var xf := Transform3D(basis, Vector3(x + 0.5, base, y + 0.5))
@@ -160,8 +160,8 @@ static func _station_tile(mb: MB, world: World, x: int, y: int, i: int) -> void:
 			# Canopy
 			for zz in [-0.35, 0.35]:
 				mb.cyl(xf.translated_local(Vector3(side * 0.42, 0.07, zz)), 0.012, 0.32, 4, Color(0.35, 0.35, 0.38))
-			mb.box(xf.translated_local(Vector3(side * 0.38, 0.39, 0)), Vector3(0.26, 0.025, 0.98), roof, 0.0, false, roof)
-			mb.box(xf.translated_local(Vector3(side * 0.36, 0.36, 0)), Vector3(0.03, 0.02, 0.9), Color(1.0, 0.9, 0.6), 2.0)
+			mb.box(xf.translated_local(Vector3(side * 0.41, 0.39, 0)), Vector3(0.19, 0.025, 0.98), roof, 0.0, false, roof)
+			mb.box(xf.translated_local(Vector3(side * 0.40, 0.36, 0)), Vector3(0.03, 0.02, 0.9), Color(1.0, 0.9, 0.6), 2.0)
 			# Bench
 			mb.box(xf.translated_local(Vector3(side * 0.43, 0.07, 0.1)), Vector3(0.05, 0.04, 0.16), Color(0.45, 0.3, 0.2))
 	else:
