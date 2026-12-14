@@ -70,6 +70,7 @@ jobs:
           name: TransportTycoon-windows-x64
           path: build/windows/
           if-no-files-found: error
+          retention-days: 3
 
   smoke:
     name: Smoke test on Windows
